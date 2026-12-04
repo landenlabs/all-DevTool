@@ -28,15 +28,12 @@ import static com.landenlabs.all_devtool.shortcuts.util.SysUtils.runShellCmd;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
-import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
-import android.os.Process;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.provider.Settings;
@@ -58,8 +55,8 @@ import com.landenlabs.all_devtool.shortcuts.util.FileUtil;
 import com.landenlabs.all_devtool.shortcuts.util.SysUtils;
 import com.landenlabs.all_devtool.dialogs.FileBrowseDialog;
 import com.landenlabs.all_devtool.shortcuts.util.ListInfo;
+import com.landenlabs.all_devtool.shortcuts.util.ListInfoAdapter;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
-import com.landenlabs.all_devtool.shortcuts.util.Utils;
 import com.landenlabs.all_devtool.util.OsUtils;
 
 import java.io.File;
@@ -71,6 +68,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import android.os.Build;
+import android.os.StatFs;
+import androidx.core.content.ContextCompat;
+import java.util.Locale;
 
 /**
  * Display "Disk" system information.
@@ -82,7 +83,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
 
     private static final int TAB_SIZE = 8;
 
-    final static int SUMMARY_LAYOUT = R.layout.disk_list_row;
     public static final String s_name = "Disk";
     private static final SimpleDateFormat m_timeFormat = new SimpleDateFormat("HH:mm:ss zz");
     final ArrayList<ListInfo> m_list = new ArrayList<>();
@@ -105,6 +105,8 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
     ArrayList<String> m_diskProcStats;
     ArrayList<String> m_mounts;
     FileBrowseDialog m_fileOpenDialog;
+    /** User denied storage permission, further requests are ignored by Android, use Settings. */
+    boolean m_writeDenied;
 
     // ============================================================================================
     // DevFragment methods
@@ -140,8 +142,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
     @Override
     public View onCreateView(
             @NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
         View rootView = inflater.inflate(R.layout.disk_tab, container, false);
         Ui.<TextView>viewById(rootView, R.id.disklist_title).setText(R.string.disk_title);
         m_listView = Ui.viewById(rootView, R.id.diskListView);
@@ -152,7 +152,9 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
 
         m_writeGrantedCb = Ui.viewById(rootView, R.id.diskGrantCb);
         m_writeGrantedCb.setOnClickListener(this);
-        m_writeGrantedCb.setChecked(hasWritePermission());
+        // Android 11+ has scoped storage, no runtime permission gives shared storage access
+        // (only "All files access" MANAGE_EXTERNAL_STORAGE, which Google Play restricts to file managers).
+        m_writeGrantedCb.setVisibility(STORAGE_PERMISSION_SUPPORTED ? View.VISIBLE : View.GONE);
 
         m_diskUsageCb = Ui.viewById(rootView, R.id.diskUsageCb);
         m_diskUsageCb.setOnClickListener(this);
@@ -161,22 +163,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         m_fileSystemCb.setOnClickListener(this);
 
         m_diskStatsCb = Ui.viewById(rootView, R.id.diskStatsCb);
-        m_diskStatsCb.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-
-                AppOpsManager appOps = getServiceSafe(Context.APP_OPS_SERVICE);
-                int mode = appOps.checkOpNoThrow("android:get_usage_stats",
-                        Process.myUid(), requireContext().getPackageName());
-                boolean granted = (mode == AppOpsManager.MODE_ALLOWED);
-                if (!granted)
-                    Toast.makeText(requireContext(), "Don't have Usage Stat Access",
-                        Toast.LENGTH_LONG).show();
-
-                // CheckPermissions calls updateList if permission granted.
-                checkPermissions(Manifest.permission.PACKAGE_USAGE_STATS);
-            }
-        });
+        m_diskStatsCb.setOnClickListener(this);
 
         m_mountsCb = Ui.viewById(rootView, R.id.mountsCb);
         m_mountsCb.setOnClickListener(this);
@@ -231,53 +218,34 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         updateList(false);
     }
 
+    /** Shared storage read/write runtime permission exists on Android 10 and older. */
+    private static final boolean STORAGE_PERMISSION_SUPPORTED = Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q;
+
     private boolean hasWritePermission() {
-        return requireContext().checkSelfPermission(
+        return STORAGE_PERMISSION_SUPPORTED && ContextCompat.checkSelfPermission(requireContext(),
                 Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private void grantWritePermission() {
-        checkPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE);
-        // checkPermissions(Manifest.permission.DUMP);
+    /** Update storage checkbox to match permission state. */
+    private void showWritePermission() {
+        boolean granted = hasWritePermission();
+        m_writeGrantedCb.setChecked(granted);
+        m_writeGrantedCb.setText(granted ? "Storage access granted"
+                : (m_writeDenied ? "Storage access denied (tap for Settings)" : "Grant storage access"));
     }
 
-    @Override
-    protected boolean checkPermissions(String ... needPermissions) {
-        boolean havePermissions = true;
-        for (String needPermission : needPermissions) {
-            boolean gotThisPermission = requireContext()
-                    .checkSelfPermission(needPermission) != PackageManager.PERMISSION_GRANTED;
-            havePermissions &= gotThisPermission;
-            if (needPermission.equals(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
-                m_writeGrantedCb.setChecked(gotThisPermission);
-            }
-        }
-        if (havePermissions) {
-            updateList(true);
-        } else {
-            requestPermissions(needPermissions, MY_PERMISSIONS_REQUEST);
-        }
-
-        return havePermissions;
+    private void openAppSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + requireActivity().getPackageName()));
+        startActivity(intent);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
             @NonNull int[] grantResults) {
-        switch (requestCode) {
-            case MY_PERMISSIONS_REQUEST: {
-                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    m_writeGrantedCb.setText("Grant Write");
-                    m_writeGrantedCb.setChecked(true);
-                } else {
-                    m_writeGrantedCb.setText("Grant Write [Failed]");
-                    m_writeGrantedCb.setChecked(false);
-                }
-                updateList(true);
-            }
-        }
+        m_writeDenied = !anyGranted(grantResults);
+        updateList(true);
     }
-
 
     // =============================================================================================
     // onClickListener
@@ -289,16 +257,16 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
             updateList(true);
             m_listView.invalidateViews();
         } else if (id == R.id.diskGrantCb) {
-            if (m_writeGrantedCb.isChecked()) {
-                grantWritePermission();
+            if (hasWritePermission() || m_writeDenied) {
+                // Granted permission can only be revoked, and a denied one only be granted, in Settings.
+                openAppSettings();
+            } else if (checkPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    Manifest.permission.READ_EXTERNAL_STORAGE)) {
                 updateList(true);
-            } else {
-                Intent intent = new Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                intent.setData(Uri.parse("package:" + requireActivity().getPackageName()));
-                startActivity(intent);
             }
-        } else if (id == R.id.diskUsageCb || id == R.id.fileSystemCb || id == R.id.mountsCb || id == R.id.storageCb) {
+            showWritePermission();
+        } else if (id == R.id.diskUsageCb || id == R.id.fileSystemCb || id == R.id.mountsCb
+                || id == R.id.storageCb || id == R.id.diskStatsCb) {
             updateList(true);
         }
     }
@@ -320,12 +288,14 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
 
         boolean firstTime = m_list.isEmpty();
         m_list.clear();
-        m_writeGrantedCb.setChecked(hasWritePermission());
-        addString("Permission", hasWritePermission() ? "Granted Write" : "Denied Write");
+        showWritePermission();
+        addString("Shared storage", STORAGE_PERMISSION_SUPPORTED
+                ? (hasWritePermission() ? "Read/write granted" : "Not granted")
+                : "Scoped storage (Android 11+), app folders only");
 
         m_javaDirList = new LinkedHashMap<>();
         try {
-            addFile("getFilesDir", requireActivity().getApplicationContext().getDataDir());
+            addFile("getDataDir", requireActivity().getApplicationContext().getDataDir());
 
             try {
                 //noinspection deprecation
@@ -354,7 +324,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
 
             try {
                 // getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-                addFile("getExternalCacheDir", requireActivity().getExternalFilesDir(null));
+                addFile("getExternalFilesDir", requireActivity().getExternalFilesDir(null));
             } catch (Exception ignored) {
             }
 
@@ -378,10 +348,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
                 StorageManager storageManager = getServiceSafe(Context.STORAGE_SERVICE);
                 if (storageManager != null) {
                     List<StorageVolume> volumes = storageManager.getStorageVolumes();
-                    StorageVolume storageVolume = storageManager.getPrimaryStorageVolume();
-                    // UUID volumeId = storageManager.getUuidForPath(file);
-                    // UUID storageUuid;
-                    // long bytes = storageManager.getCacheQuotaBytes(storageUuid);
                     int idx = 0;
                     for (StorageVolume volume : volumes) {
                         Map<String, String> volumeList = new HashMap<>();
@@ -392,17 +358,22 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
                         volumeList.put("Primary", String.valueOf(volume.isPrimary()));
                         volumeList.put("Removable", String.valueOf(volume.isRemovable()));
                         volumeList.put("Emulated", String.valueOf(volume.isEmulated()));
-                        String uuidStr = volume.getUuid();
-                        // uuidStr = volume.getNormalizedUuid();
-                        if (TextUtils.isEmpty(uuidStr)) {
-                            UUID uuid = UUID.fromString(uuidStr);
-                            volumeList.put("UUID", uuidStr);
-                            volumeList.put("vol size ",
-                                    String.format("%,d", storageManager.getAllocatableBytes(uuid)));
+                        if (!TextUtils.isEmpty(volume.getUuid())) {
+                            volumeList.put("UUID", volume.getUuid());
                         }
-
-                        // storageManager.getAllocatableBytes()
-                        addString("volumne " + idx++, volumeList);
+                        File volumeDir = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                                ? volume.getDirectory() : null;
+                        if (volumeDir != null) {
+                            volumeList.put("Path", volumeDir.getAbsolutePath());
+                            try {
+                                StatFs statFs = new StatFs(volumeDir.getAbsolutePath());
+                                volumeList.put("Total", String.format(Locale.US, "%,d", statFs.getTotalBytes()));
+                                volumeList.put("Free", String.format(Locale.US, "%,d", statFs.getAvailableBytes()));
+                            } catch (Exception ex) {
+                                volumeList.put("Size", ex.getMessage());
+                            }
+                        }
+                        addString("volume " + idx++, volumeList);
                     }
 
                     UUID uuid = storageManager.getUuidForPath(Environment.getDataDirectory());
@@ -492,8 +463,10 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
 
         if (firstTime ||
                 !(m_listView.getExpandableListAdapter() instanceof BaseExpandableListAdapter)) {
-            final DiskFragment.DiskArrayAdapter adapter =
-                    new DiskFragment.DiskArrayAdapter(this.requireActivity());
+            // Group click uses ExpandableListView default toggle (keeps long-click handling).
+            final ListInfoAdapter adapter = new ListInfoAdapter(
+                    requireActivity(), m_list, R.layout.disk_list_row, null)
+                    .setMonospace(true, true);
             m_listView.setAdapter(adapter);
 
             int count = adapter.getGroupCount();
@@ -508,38 +481,23 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         }
     }
 
+    /**
+     * Add file path with its permissions, [rwx] owner, [RWX] world.
+     */
     @SuppressWarnings("OctalInteger")
-    @SuppressLint({"SetWorldReadable", "SetWorldWritable"})
     void addFile(String name, File file) {
         if (file != null) {
             char r = file.canRead() ? 'r' : '-';
             char w = file.canWrite() ? 'w' : '-';
             char x = file.canExecute() ? 'x' : '-';
-            r = file.setReadable(true, false) ? 'R' : r;
-            w = file.setWritable(true, false) ? 'W' : w;
-            x = file.setExecutable(true, false) ? 'X' : x;
 
-            try {
-                int mode = OsUtils.getPermissions(file);
-                if (mode != -1) {
-                    int owner = mode & 0700;
-                    // int group = mode & 0070;
-                    int world = mode & 0007;
-
-                    r = isBit(owner, 0400) ? 'r' : '-';
-                    w = isBit(owner, 0200) ? 'w' : '-';
-                    x = isBit(owner, 0100) ? 'x' : '-';
-
-                    r = isBit(world, 0004) ? 'R' : r;
-                    w = isBit(world, 0002) ? 'W' : w;
-                    x = isBit(world, 0001) ? 'X' : x;
-                }
-
-                String rwStr = String.format("[%c%c%c] ", r, w, x);
-                m_javaDirList.put(name, rwStr + file.getAbsolutePath());
-            } catch (VerifyError ex) {
-                m_javaDirList.put(name, ex.getMessage() + " " + file.getAbsolutePath());
+            int mode = OsUtils.getPermissions(file);
+            if (mode != -1) {
+                r = isBit(mode, 0004) ? 'R' : (isBit(mode, 0400) ? 'r' : '-');
+                w = isBit(mode, 0002) ? 'W' : (isBit(mode, 0200) ? 'w' : '-');
+                x = isBit(mode, 0001) ? 'X' : (isBit(mode, 0100) ? 'x' : '-');
             }
+            m_javaDirList.put(name, String.format("[%c%c%c] %s", r, w, x, file.getAbsolutePath()));
         }
     }
 
@@ -549,40 +507,11 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
     }
 
     void addString(String name, Map<String, String> value) {
-        if (!value.isEmpty()) {
+        if (!value.isEmpty())
             m_list.add(new ListInfo(name, value));
-            
-            // This call crashes.
-            // m_listView.expandGroup(m_list.size());
-        }
     }
 
     // =============================================================================================
-
-
-
-    // =============================================================================================
-
-    @SuppressWarnings("SameParameterValue")
-    private Map<String, String> getFileList(String[] shellCmd, String regStr, String repStr,
-            String excPat) {
-        Map<String, String> mapList = new LinkedHashMap<>();
-        ArrayList<String> responseList = runShellCmd(shellCmd);
-        for (String line : responseList) {
-            if (!line.matches(excPat)) {
-                line = line.replaceAll(regStr, repStr);
-                if (line.length() > 0) {
-                    try {
-                        File f1 = new File(line);
-                        mapList.put(line, "" + f1.length());
-                    } catch (Exception ex) {
-                        mapList.put(line, ex.getMessage());
-                    }
-                }
-            }
-        }
-        return mapList;
-    }
 
     void fireIntentOn(String value) {
         try {
@@ -600,122 +529,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
             }
         } catch (Exception ex) {
             Toast.makeText(requireActivity(), ex.getMessage(), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    /**
-     * ExpandableLis UI 'data model' class
-     */
-    private class DiskArrayAdapter extends BaseExpandableListAdapter {
-        private final LayoutInflater m_inflater;
-
-        DiskArrayAdapter(Context context) {
-            m_inflater = (LayoutInflater) context
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-        }
-
-        /**
-         * Generated expanded detail view object.
-         */
-        @Override
-        public View getChildView(
-                final int groupPosition, final int childPosition, boolean isLastChild,
-                View convertView, ViewGroup parent) {
-
-            ListInfo buildInfo = m_list.get(groupPosition);
-
-            View expandView; // = convertView;
-            // if (null == expandView) {
-            expandView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
-            // }
-
-            String key = (String) buildInfo.valueListStr().keySet().toArray()[childPosition];
-            String val = buildInfo.valueListStr().get(key);
-
-            TextView textView = Ui.viewById(expandView, R.id.buildField);
-            textView.setText(key);
-            textView.setPadding(40, 0, 0, 0);
-            textView.setTypeface(Typeface.MONOSPACE);
-
-            textView = Ui.viewById(expandView, R.id.buildValue);
-            textView.setText(val);
-
-            if ((groupPosition & 1) == 1)
-                expandView.setBackgroundColor(0);
-            else
-                expandView.setBackgroundColor(Utils.ROW_COLOR_ALT);
-
-            return expandView;
-        }
-
-        @Override
-        public int getGroupCount() {
-            return m_list.size();
-        }
-
-        @Override
-        public int getChildrenCount(int groupPosition) {
-            return m_list.get(groupPosition).getCount();
-        }
-
-        @Override
-        public Object getGroup(int groupPosition) {
-            return null;
-        }
-
-        @Override
-        public Object getChild(int groupPosition, int childPosition) {
-            return null;
-        }
-
-        @Override
-        public long getGroupId(int groupPosition) {
-            return 0;
-        }
-
-        @Override
-        public long getChildId(int groupPosition, int childPosition) {
-            return 0;
-        }
-
-        @Override
-        public boolean hasStableIds() {
-            return false;
-        }
-
-        /**
-         * Generate summary (row) presentation view object.
-         */
-        @Override
-        public View getGroupView(
-                int groupPosition, boolean isExpanded, View convertView, ViewGroup parent) {
-
-            ListInfo buildInfo = m_list.get(groupPosition);
-
-            View summaryView = convertView;
-            if (null == summaryView) {
-                summaryView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
-            }
-
-            TextView textView = Ui.viewById(summaryView, R.id.buildField);
-            textView.setText(buildInfo.fieldStr());
-            textView.setPadding(10, 0, 0, 0);
-            textView.setTypeface(Typeface.MONOSPACE);
-
-            textView = Ui.viewById(summaryView, R.id.buildValue);
-            textView.setText(buildInfo.valueStr());
-
-            if ((groupPosition & 1) == 1)
-                summaryView.setBackgroundColor(0);
-            else
-                summaryView.setBackgroundColor(Utils.ROW_COLOR_ALT);
-
-            return summaryView;
-        }
-
-        @Override
-        public boolean isChildSelectable(int groupPosition, int childPosition) {
-            return true;
         }
     }
 

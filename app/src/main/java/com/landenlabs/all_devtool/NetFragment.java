@@ -82,7 +82,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.BaseExpandableListAdapter;
 import android.widget.ExpandableListView;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -94,6 +93,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.landenlabs.all_devtool.shortcuts.util.ListInfo;
+import com.landenlabs.all_devtool.shortcuts.util.ListInfoAdapter;
 import com.landenlabs.all_devtool.shortcuts.util.SearchList;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
@@ -130,12 +130,10 @@ public class NetFragment extends DevFragment {
     private String m_filter;
     private final SearchList m_searchList = new SearchList();
 
-    private BuildArrayAdapter m_adapter;
+    private ListInfoAdapter m_adapter;
 
 
     public static final String s_name = "Network";
-    private static final int m_rowColor1 = 0;
-    private static final int m_rowColor2 = Utils.ROW_COLOR_ALT;
     private static final SimpleDateFormat m_timeFormat = new SimpleDateFormat("HH:mm:ss zz");
     private static final IntentFilter INTENT_FILTER_SCAN_AVAILABLE = new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
     private WifiManager wifiMgr;
@@ -312,7 +310,7 @@ public class NetFragment extends DevFragment {
         });
 
         m_listView = Ui.viewById(rootView, R.id.buildListView);
-        m_adapter = new BuildArrayAdapter(requireActivity());
+        m_adapter = makeAdapter();
         m_listView.setAdapter(m_adapter);
 
         wifiMgr = getServiceSafe(Context.WIFI_SERVICE);
@@ -1057,149 +1055,42 @@ public class NetFragment extends DevFragment {
 
     // =============================================================================================
 
-    final static int SUMMARY_LAYOUT = R.layout.build_list_row;
-    final static int SUMMARY_LAYOUT_WIDE = R.layout.build_list_rows_wide;
+    private static final int SUMMARY_LAYOUT = R.layout.build_list_row;
+    private static final int SUMMARY_LAYOUT_WIDE = R.layout.build_list_rows_wide;
+
     /**
-     * ExpandableLis UI 'data model' class
+     * ListInfo adapter with group index prefix and wide child rows for long text.
      */
-    private class BuildArrayAdapter extends BaseExpandableListAdapter
-            implements View.OnClickListener {
-        private final LayoutInflater m_inflater;
-
-        BuildArrayAdapter(Context context) {
-            m_inflater = (LayoutInflater) context
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-        }
-
-        /**
-         * Generated expanded detail view object.
-         */
-        @Override
-        public View getChildView(
-            final int groupPosition,
-            final int childPosition, boolean isLastChild, View convertView,
-            ViewGroup parent) {
-
-            ListInfo listInfo = m_list.get(groupPosition);
-
-            View expandView = convertView;
-
-            if (childPosition < listInfo.valueListStr().keySet().size()) {
-                String key = (String) listInfo.valueListStr().keySet().toArray()[childPosition];
-                String val = "" + listInfo.valueListStr().get(key);
-
-                if (key.length() + val.length() > 40) {
-                    expandView = m_inflater.inflate(SUMMARY_LAYOUT_WIDE, parent, false);
-                } else {
-                    expandView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
-                }
-                TextView textView = Ui.viewById(expandView, R.id.buildField);
-                textView.setText(key);
-                textView.setPadding(40, 0, 0, 0);
-
-                textView = Ui.viewById(expandView, R.id.buildValue);
-                textView.setText(val);
-
-                String text = key + val;
-
-                if (Utils.matchesFilter(text, m_filter)) {
-                    expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
-                } else {
-                    if ((groupPosition & 1) == 1)
-                        expandView.setBackgroundColor(m_rowColor1);
-                    else
-                        expandView.setBackgroundColor(m_rowColor2);
-                }
-            }  else {
-                if (null == expandView) {
-                    expandView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
-                }
+    private ListInfoAdapter makeAdapter() {
+        return new ListInfoAdapter(requireActivity(), m_list, SUMMARY_LAYOUT, m_listView) {
+            @Override
+            protected String groupFieldText(int groupPosition, ListInfo listInfo) {
+                return groupPosition + " " + listInfo.fieldStr();
             }
 
-            return expandView;
-        }
-
-        @Override
-        public int getGroupCount() {
-            return m_list.size();
-        }
-
-        @Override
-        public int getChildrenCount(int groupPosition) {
-            return m_list.get(groupPosition).getCount();
-        }
-
-        @Override
-        public Object getGroup(int groupPosition) {
-            return null;
-        }
-
-        @Override
-        public Object getChild(int groupPosition, int childPosition) {
-            return null;
-        }
-
-        @Override
-        public long getGroupId(int groupPosition) {
-            return 0;
-        }
-
-        @Override
-        public long getChildId(int groupPosition, int childPosition) {
-            return 0;
-        }
-
-        @Override
-        public boolean hasStableIds() {
-            return false;
-        }
-
-        /**
-         * Generate summary (row) presentation view object.
-         */
-        @Override
-        public View getGroupView(
-                int groupPosition, boolean isExpanded,
-                View convertView, ViewGroup parent) {
-
-            ListInfo listInfo = m_list.get(groupPosition);
-
-            View summaryView = convertView;
-            if (null == summaryView) {
-                summaryView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
+            @Override
+            protected String childValueText(String value) {
+                return String.valueOf(value);
             }
 
-            TextView textView;
-            textView = Ui.viewById(summaryView, R.id.buildField);
-            textView.setText("" + groupPosition + " " + listInfo.fieldStr());
-            textView.setPadding(10, 0, 0, 0);
+            @Override
+            protected int childLayoutId(String key, String value) {
+                return (key.length() + value.length() > 40) ? SUMMARY_LAYOUT_WIDE : SUMMARY_LAYOUT;
+            }
 
-            textView = Ui.viewById(summaryView, R.id.buildValue);
-            textView.setText(listInfo.valueStr());
+            @Override
+            public int getChildTypeCount() {
+                return 2;
+            }
 
-            if ((groupPosition & 1) == 1)
-                summaryView.setBackgroundColor(m_rowColor1);
-            else
-                summaryView.setBackgroundColor(m_rowColor2);
-
-            summaryView.setTag(groupPosition);
-            summaryView.setOnClickListener(this);
-            return summaryView;
-        }
-
-        @Override
-        public boolean isChildSelectable(int groupPosition, int childPosition) {
-            return true;
-        }
-
-        @Override
-        public void onClick(View view) {
-            int grpPos = (Integer) view.getTag();
-
-            if (m_listView.isGroupExpanded(grpPos))
-                m_listView.collapseGroup(grpPos);
-            else
-                m_listView.expandGroup(grpPos);
-        }
+            @Override
+            public int getChildType(int groupPosition, int childPosition) {
+                Map.Entry<String, String> entry = getChild(groupPosition, childPosition);
+                if (entry == null)
+                    return 0;
+                return childLayoutId(entry.getKey(), childValueText(entry.getValue()))
+                        == SUMMARY_LAYOUT_WIDE ? 1 : 0;
+            }
+        }.setFilter(() -> m_filter, false);
     }
 }

@@ -48,8 +48,13 @@ Core purpose: "Device and app inventory / developer tool". Text:
 
 **REQUEST_DELETE_PACKAGES** - opens the system uninstall screen for apps the user picks. No declaration form.
 
+No declaration form needed (normal runtime permissions, data shown on device only):
+`BLUETOOTH_CONNECT` (Android 12+, Network page Bluetooth section),
+`READ/WRITE_EXTERNAL_STORAGE` limited by `maxSdkVersion="29"` (Disk page, Android 10 and older),
+location, phone state, accounts, microphone, camera.
+
 Not declared (removed or commented out): `ACCESS_BACKGROUND_LOCATION`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
-`READ_EXTERNAL_STORAGE`, `INSTALL_PACKAGES`, `AD_ID`. Check the release APK with
+`MANAGE_EXTERNAL_STORAGE`, `INSTALL_PACKAGES`, `AD_ID`. Check the release APK with
 `aapt2 dump permissions <apk>` before uploading.
 
 ### Advertising ID

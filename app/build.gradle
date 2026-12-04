@@ -173,10 +173,10 @@ dependencies {
 }
 
 // Rename app
-//  {project}-{flavor}-{buildType}.apk -> {parentProject}-{versionNameSuffix}-{buildType}-{versionStr}.apk
+//  {project}-{flavor}-{buildType}.apk -> {parentProject}-{flavor}-{buildType}-{versionStr}.apk
 //  Ex:
-//           app-release.apk -> allDevTool-release-X.YY.ZZZ.apk
-//           app-release.aab -> allDevTool-release-X.Y.ZZZ.aab
+//           app-standard-release.apk -> all-DevTool-standard-release-X.YY.ZZ.apk
+//           app-standard-release.aab -> all-DevTool-standard-release-X.YY.ZZ.aab
 androidComponents {
     onVariants(selector().all()) { variant ->
         variant.resValues.put(
@@ -187,20 +187,26 @@ androidComponents {
         def ourName = project.parent.name
         def buildType = variant.buildType
         def versionStr = variant.outputs[0].versionName.get().replaceAll("-.*", "")
-        def flavor = ""
+        def flavor = variant.flavorName ? "-${variant.flavorName}" : ""
         def newNameRoot = "${ourName}${flavor}-${buildType}-${versionStr}"
 
         variant.outputs.forEach { output ->
             output.outputFileName.set("${newNameRoot}.apk")
         }
 
-        // sign{flavor}{buildType}Bundle
-        //   Ex: signAppDebugBundle
+        // AGP 9 owns finalBundleFile (set via the artifacts API), so it can't be renamed
+        // directly. Copy the signed bundle next to it under our name instead.
+        //   sign{Flavor}{BuildType}Bundle  Ex: signStandardReleaseBundle
         def bundleFinalizeTaskName = "sign${variant.name.capitalize()}Bundle"
+        def aabName = "${newNameRoot}.aab"
         tasks.matching { it.name == bundleFinalizeTaskName }.configureEach { task ->
-            def file = task.finalBundleFile.asFile.get()
-            def finalFile = new File(file.parentFile, "${newNameRoot}.aab")
-            task.finalBundleFile.set(finalFile)
+            task.doLast {
+                def src = task.finalBundleFile.get().asFile
+                def dst = new File(src.parentFile, aabName)
+                java.nio.file.Files.copy(src.toPath(), dst.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                println "Bundle copied to ${dst}"
+            }
         }
     }
 }

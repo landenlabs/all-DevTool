@@ -113,6 +113,17 @@
         <td>Show the device serial number (where Android allows it) and the cellular network type and operator.</td>
     </tr>
     <tr>
+        <td>Nearby devices (<code>BLUETOOTH_CONNECT</code>, Android 12 and newer)</td>
+        <td>Network page</td>
+        <td>Show the Bluetooth adapter name and state and the names of paired Bluetooth devices.
+            The app does not scan for or connect to devices.</td>
+    </tr>
+    <tr>
+        <td>Storage (<code>READ_EXTERNAL_STORAGE</code>, <code>WRITE_EXTERNAL_STORAGE</code>, Android 10 and older)</td>
+        <td>Disk page, only if you tap "Grant storage access"</td>
+        <td>Show folder sizes and permissions of shared storage. The app does not read file contents.</td>
+    </tr>
+    <tr>
         <td>Accounts (<code>GET_ACCOUNTS</code>)</td>
         <td>System page</td>
         <td>Show the number and type of accounts on the device.</td>
@@ -135,8 +146,8 @@
 </table>
 
 <p>
-    Android asks for your permission before the app can use location, phone state, microphone,
-    or camera. You can refuse or later revoke any permission in Android Settings. Only the page
+    Android asks for your permission before the app can use location, phone state, nearby devices,
+    storage, microphone, or camera. You can refuse or later revoke any permission in Android Settings. Only the page
     that needs it stops working; the rest of the app keeps working.
 </p>
 

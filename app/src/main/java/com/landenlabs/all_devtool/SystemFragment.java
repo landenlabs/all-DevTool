@@ -63,7 +63,6 @@ import android.view.ViewGroup;
 import android.view.accessibility.CaptioningManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.BaseExpandableListAdapter;
 import android.widget.ExpandableListView;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -76,6 +75,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.os.ConfigurationCompat;
 
 import com.landenlabs.all_devtool.shortcuts.util.ListInfo;
+import com.landenlabs.all_devtool.shortcuts.util.ListInfoAdapter;
 import com.landenlabs.all_devtool.shortcuts.util.SearchList;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
@@ -101,7 +101,6 @@ import java.util.TreeMap;
  */
 @SuppressWarnings({"ConstantConditions", "ConstantIfStatement", "Convert2Lambda"})
 public class SystemFragment extends DevFragment {
-    final static int SUMMARY_LAYOUT = R.layout.build_list_row;
     private static final int MB = 1 << 20;
     public static final String s_name = "System";
     private static int m_rowColor1 = 0;
@@ -116,7 +115,7 @@ public class SystemFragment extends DevFragment {
     String m_filter;
     final SearchList m_searchList = new SearchList();
 
-    BuildArrayAdapter m_adapter;
+    ListInfoAdapter m_adapter;
     int m_advertisingIdIdx = 0;
     final String m_advertisingId = "no ad id";
 
@@ -225,7 +224,7 @@ public class SystemFragment extends DevFragment {
 
 
         m_listView = Ui.viewById(rootView, R.id.buildListView);
-        m_adapter = new BuildArrayAdapter(this.getActivity());
+        m_adapter = makeAdapter();
         m_listView.setAdapter(m_adapter);
 
 
@@ -777,145 +776,16 @@ public class SystemFragment extends DevFragment {
     }
 
     // =============================================================================================
+
     /**
-     * ExpandableLis UI 'data model' class
+     * ListInfo adapter, row colors swap on each refresh.
      */
-    private class BuildArrayAdapter extends BaseExpandableListAdapter
-            implements View.OnClickListener {
-        private final LayoutInflater m_inflater;
-
-        BuildArrayAdapter(Context context) {
-            m_inflater = (LayoutInflater) context
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-        }
-
-        /**
-         * Generated expanded detail view object.
-         */
-        @Override
-        public View getChildView(final int groupPosition,
-                final int childPosition, boolean isLastChild, View convertView,
-                ViewGroup parent) {
-
-            ListInfo buildInfo = m_list.get(groupPosition);
-
-            View expandView = convertView;
-            if (null == expandView) {
-                expandView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
+    private ListInfoAdapter makeAdapter() {
+        return new ListInfoAdapter(requireActivity(), m_list, R.layout.build_list_row, m_listView) {
+            @Override
+            protected int rowColor(int groupPosition) {
+                return ((groupPosition & 1) == 1) ? m_rowColor1 : m_rowColor2;
             }
-
-            if (childPosition < buildInfo.valueListStr().keySet().size()) {
-                String key = (String) buildInfo.valueListStr().keySet().toArray()[childPosition];
-                String val = buildInfo.valueListStr().get(key);
-
-                TextView textView = Ui.viewById(expandView, R.id.buildField);
-                textView.setText(key);
-                textView.setPadding(40, 0, 0, 0);
-
-                textView = Ui.viewById(expandView, R.id.buildValue);
-                textView.setText(val);
-
-                String text = key + val;
-                if (Utils.matchesFilter(text, m_filter)) {
-                    expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
-                } else {
-                    if ((groupPosition & 1) == 1)
-                        expandView.setBackgroundColor(m_rowColor1);
-                    else
-                        expandView.setBackgroundColor(m_rowColor2);
-                }
-            }
-
-            return expandView;
-        }
-
-        @Override
-        public int getGroupCount() {
-            return m_list.size();
-        }
-
-        @Override
-        public int getChildrenCount(int groupPosition) {
-            return m_list.get(groupPosition).getCount();
-        }
-
-        @Override
-        public Object getGroup(int groupPosition) {
-            return null;
-        }
-
-        @Override
-        public Object getChild(int groupPosition, int childPosition) {
-            return null;
-        }
-
-        @Override
-        public long getGroupId(int groupPosition) {
-            return 0;
-        }
-
-        @Override
-        public long getChildId(int groupPosition, int childPosition) {
-            return 0;
-        }
-
-        @Override
-        public boolean hasStableIds() {
-            return false;
-        }
-
-        /**
-         * Generate summary (row) presentation view object.
-         */
-        @Override
-        public View getGroupView(int groupPosition, boolean isExpanded,
-                View convertView, ViewGroup parent) {
-
-            ListInfo buildInfo = m_list.get(groupPosition);
-
-            View summaryView = convertView;
-            if (null == summaryView) {
-                summaryView = m_inflater.inflate(SUMMARY_LAYOUT, parent, false);
-            }
-
-            TextView textView;
-            textView = Ui.viewById(summaryView, R.id.buildField);
-            textView.setText(buildInfo.fieldStr());
-            textView.setPadding(10, 0, 0, 0);
-
-            textView = Ui.viewById(summaryView, R.id.buildValue);
-            textView.setText(buildInfo.valueStr());
-
-            String text = buildInfo.fieldStr() + buildInfo.valueStr();
-            if (Utils.matchesFilter(text, m_filter)) {
-                summaryView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
-            } else {
-                if ((groupPosition & 1) == 1)
-                    summaryView.setBackgroundColor(m_rowColor1);
-                else
-                    summaryView.setBackgroundColor(m_rowColor2);
-            }
-
-            summaryView.setTag(groupPosition);
-            summaryView.setOnClickListener(this);
-            return summaryView;
-        }
-
-        @Override
-        public boolean isChildSelectable(int groupPosition, int childPosition) {
-            return true;
-        }
-
-
-        @Override
-        public void onClick(View view) {
-            int grpPos = (Integer) view.getTag();
-
-            if (m_listView.isGroupExpanded(grpPos))
-                m_listView.collapseGroup(grpPos);
-            else
-                m_listView.expandGroup(grpPos);
-        }
+        }.setFilter(() -> m_filter, true);
     }
-
 }

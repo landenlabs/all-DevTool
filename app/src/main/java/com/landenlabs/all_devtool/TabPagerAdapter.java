@@ -23,6 +23,7 @@ package com.landenlabs.all_devtool;
 
 import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 
+import android.content.pm.PackageManager;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
@@ -124,6 +125,10 @@ public class TabPagerAdapter extends FragmentStateAdapter {
         if (Build.VERSION.SDK_INT >= 29) {
             // /proc/net no longer readable - https://developer.android.com/about/versions/10/privacy/changes
             m_pages.removeIf(page -> page.name().equals(NetstatFragment.s_name));
+        }
+        if (!fa.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) {
+            // Light page drives the camera flash, nothing to show without one (ex: most tablets).
+            m_pages.removeIf(page -> page.name().equals(LightFragment.s_name));
         }
 
         m_viewPager = viewPager;
