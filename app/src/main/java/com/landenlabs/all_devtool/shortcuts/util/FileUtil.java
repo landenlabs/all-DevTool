@@ -30,6 +30,8 @@ import android.webkit.MimeTypeMap;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Scanner;
 
 /**
  * Created by Dennis Lang on 7/13/16.
@@ -202,5 +204,29 @@ public class FileUtil {
         public File getDir() {
             return m_dir;
         }
+    }
+
+    /**
+     * Read text file lines which split into at least minFields fields.
+     * On failure the returned list contains a single "Failed ..." message.
+     *
+     * @param path       example /proc/cpuinfo
+     * @param splitPat   field separator regex, Ex  " " or ": "
+     * @param minFields  minimum number of fields required to keep line.
+     */
+    public static ArrayList<String> readLines(String path, String splitPat, int minFields) {
+        ArrayList<String> list = new ArrayList<>();
+        try (Scanner scan = new Scanner(new File(path))) {
+            while (scan.hasNextLine()) {
+                String line = scan.nextLine();
+                if (line.split(splitPat).length >= minFields) {
+                    list.add(line);
+                }
+            }
+        } catch (Exception ex) {
+            list.add("Failed " + ex.getMessage());
+            Log.e("readLines", path + " " + ex.getMessage());
+        }
+        return list;
     }
 }

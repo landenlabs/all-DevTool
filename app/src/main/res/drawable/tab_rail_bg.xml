@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Side rail row background - activated row gets an indicator bar on the left -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true">
+        <layer-list>
+            <item android:drawable="@color/tabRailActivated" />
+            <item android:width="4dp" android:gravity="start|fill_vertical" android:drawable="@color/tabIndicator" />
+        </layer-list>
+    </item>
+    <item android:state_pressed="true" android:drawable="@color/tabRailPressed" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

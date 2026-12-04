@@ -23,7 +23,6 @@ package com.landenlabs.all_devtool;
 
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -35,7 +34,6 @@ import android.widget.AdapterView.OnItemSelectedListener;
 import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
@@ -43,8 +41,6 @@ import com.landenlabs.all_devtool.shortcuts.util.SendAnalytics;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * User selectable theme - demonstrates 'look' of several major UI components.
@@ -76,21 +72,7 @@ public class ThemeFragment extends DevFragment implements OnItemSelectedListener
         return s_name;
     }
 
-    @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        List<Bitmap> bitmapList = new ArrayList<>();
-        Bitmap bitmap = Utils.grabScreen(requireActivity());
-        if (null != bitmap && !bitmap.isRecycled())
-            bitmapList.add(bitmap);
-        else
-            Toast.makeText(getActivity(), "Failed to grab screen\nExit App & retry", Toast.LENGTH_LONG).show();
-        return bitmapList;
-    }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return null;
-    }
 
     /** Called when the activity is first created. */
     @Override
@@ -161,9 +143,9 @@ public class ThemeFragment extends DevFragment implements OnItemSelectedListener
         AlertDialog.Builder alertDialogBuilder;
 
         if (style != Utils.sNoThemeIdx) {
-            // Create dialog with user specified theme.
+            // Create dialog with user specified theme (its alertDialogTheme).
             ContextThemeWrapper themedContext = new ContextThemeWrapper(
-                    this.getActivity(), R.style.AlertDialogStyle_0 + style);
+                    this.getActivity(), GlobalInfo.getThemeResId(style));
             alertDialogBuilder = new AlertDialog.Builder(themedContext);
         } else {
             // Force specific theme.

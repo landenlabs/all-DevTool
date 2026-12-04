@@ -46,7 +46,6 @@ import android.widget.TableRow;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.AttrRes;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -122,7 +121,7 @@ public abstract class IconBaseFragment extends DevFragment {
         TypedArray ta = m_context.getTheme().obtainStyledAttributes(attrs);
         m_backgroundColor = ta.getColor(0, -1);
         ta.recycle();
-        m_alternateColor = Utils.blend(m_backgroundColor, 0x80d0ffe0);
+        m_alternateColor = Utils.blend(m_backgroundColor, Utils.ROW_COLOR_ALT);
 
         m_list.clear();
         addToList();

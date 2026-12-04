@@ -1,0 +1,31 @@
+All DevTool is a toolkit for Android developers and power users. It shows what your device, its software and its installed apps really report, on 19 pages.
+
+DEVICE AND SYSTEM
+• Build - board, brand, model, fingerprint, Android version and SDK level, ABIs.
+• Prop - all system properties, with search.
+• System - Android ID, OpenGL version, memory, locale, time zone, accounts and more.
+• Proc and Console - processes, CPU, memory use and live network counters.
+• Disk - storage volumes and file system usage.
+
+APPS
+• Packages - installed apps with version, target SDK, size, permissions, activities, services and providers. Sort and filter, and open the system uninstall screen for apps you pick.
+
+SCREEN AND UI
+• Screen - full screen size in pixels, dp and inches, density, and a 100 dp grid that fills the whole display, including under the system bars.
+• Text - font families, styles and sizes at the current font scale.
+• Theme - preview Android themes, dialog themes and widgets.
+• Icons and attributes - browse built-in drawables, theme attributes and dimensions.
+
+SENSORS AND RADIO
+• Sensor - live graphs of sensors, Wi-Fi level and sound level.
+• Network - Wi-Fi and cellular details.
+• GPS - satellites, providers, position and accuracy.
+• Light - flashlight. Clock - time zones and alarms.
+
+Share any page as a screenshot or as CSV text.
+
+Phones use a tab bar; tablets and wide screens get a side page list.
+
+PRIVACY
+The device information is shown only on your device. The app has no ads and no accounts, and does not collect the advertising ID. Anonymous usage statistics and crash reports (Google Firebase) help fix problems.
+Privacy policy: https://landenlabs.github.io/all_DevTool/privacy_policy.html

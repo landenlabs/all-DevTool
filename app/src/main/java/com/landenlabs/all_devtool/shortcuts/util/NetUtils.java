@@ -353,16 +353,6 @@ public class NetUtils {
         bytes[toIdx] = bTemp;
     }
 
-    private static byte[] htoni(int x)
-    {
-        byte[] res = new byte[4];
-        for (int i = 0; i < 4; i++)
-        {
-            res[i] = (Integer.valueOf(x >>> 24)).byteValue();
-            x <<= 8;
-        }
-        return res;
-    }
 
     private static byte[] hexStringToByteArray(String s) {
         int len = s.length();

@@ -85,7 +85,7 @@ public class NetstatFragment extends DevFragment {
 
     public static final String s_name = "Netstat";
     private static final int m_rowColor1 = 0;
-    private static final int m_rowColor2 = 0x80d0ffe0;
+    private static final int m_rowColor2 = Utils.ROW_COLOR_ALT;
     private static final SimpleDateFormat m_timeFormat = new SimpleDateFormat("HH:mm:ss zz");
     private boolean m_updateTime = true;
 
@@ -327,10 +327,11 @@ public class NetstatFragment extends DevFragment {
 
                     boolean isMatch = false;
                     for (Pair<String,String> strPair : buildInfo.valueListStr()) {
-                        isMatch = strPair.first.matches(m_filter)
-                                || strPair.second.matches(m_filter)
-                                || Utils.containsIgnoreCase(strPair.first, m_filter)
-                                || Utils.containsIgnoreCase(strPair.second, m_filter);
+                        if (Utils.matchesFilter(strPair.first, m_filter)
+                                || Utils.matchesFilter(strPair.second, m_filter)) {
+                            isMatch = true;
+                            break;
+                        }
                     }
 
                     if (isMatch) {
@@ -595,10 +596,8 @@ public class NetstatFragment extends DevFragment {
 
                 String text = key + val;
 
-                if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                        || text.matches(m_filter)
-                        || Utils.containsIgnoreCase(text, m_filter))  ) {
-                    expandView.setBackgroundColor(0x80ffff00);
+                if (Utils.matchesFilter(text, m_filter)) {
+                    expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
                 } else {
                     if ((groupPosition & 1) == 1)
                         expandView.setBackgroundColor(m_rowColor1);

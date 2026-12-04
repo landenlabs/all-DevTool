@@ -33,7 +33,6 @@ import android.util.Log;
 import androidx.fragment.app.FragmentActivity;
 
 import com.landenlabs.all_devtool.DevToolActivity;
-import com.landenlabs.all_devtool.FileBrowserFragment;
 import com.landenlabs.all_devtool.GlobalInfo;
 import com.landenlabs.all_devtool.GpsFragment;
 import com.landenlabs.all_devtool.NetFragment;
@@ -52,10 +51,6 @@ import java.util.Objects;
  * Created by Dennis Lang on 6/13/2015.
  */
 public class ShortcutUtil {
-
-    private static void updateShortcutFileBrowser(boolean makeIt) {
-        updateShortcut(makeIt, false, FileBrowserFragment.s_name, "FileBrowser", R.drawable.shortcut_fb);
-    }
 
     private static void updateShortcutGPS(boolean makeIt) {
         updateShortcut(makeIt, false, GpsFragment.s_name, "GPS", R.drawable.shortcut_gps);
@@ -93,7 +88,6 @@ public class ShortcutUtil {
     }
 
     private static void updateShortcuts(boolean makeIt) {
-        ShortcutUtil.updateShortcutFileBrowser(makeIt);
         ShortcutUtil.updateShortcutGPS(makeIt);
         ShortcutUtil.updateShortcutPackage(makeIt);
         ShortcutUtil.updateShortcutScreen(makeIt);
@@ -176,40 +170,4 @@ public class ShortcutUtil {
     //    sharedPreferences.edit().commit();
     }
 
-    /*
-    // http://stackoverflow.com/questions/6424246/creating-shortcuts-in-android-via-intent
-    public static void installShortcut(Class<?> cls, String shortcutName, int iconResID) {
-
-        FragmentActivity fragActivity = GlobalInfo.s_globalInfo.mainFragActivity;
-
-        // Checking if ShortCut was already added
-        SharedPreferences sharedPreferences = fragActivity.getPreferences(Activity.MODE_PRIVATE);
-        boolean shortCutWasAlreadyAdded = sharedPreferences.getBoolean(shortcutName, false);
-        if (shortCutWasAlreadyAdded)
-            return;
-        sharedPreferences.edit().putBoolean(shortcutName, true).apply();
-
-        Intent shortcutIntent;
-        shortcutIntent = new Intent(fragActivity, cls);
-        // shortcutIntent.setComponent(new ComponentName(fragActivity.getPackageName(), className));
-
-        shortcutIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        shortcutIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-
-        final Intent putShortCutIntent = new Intent();
-        putShortCutIntent.putExtra(Intent.EXTRA_SHORTCUT_INTENT, shortcutIntent);
-
-        // Sets the custom shortcut's title
-
-        putShortCutIntent.putExtra(Intent.EXTRA_SHORTCUT_NAME, shortcutName);
-        putShortCutIntent.putExtra(Intent.EXTRA_SHORTCUT_ICON_RESOURCE, Intent.ShortcutIconResource.fromContext(fragActivity, iconResID));
-
-        // putShortCutIntent.putExtra("duplicate", false);
-        putShortCutIntent.setAction("com.android.launcher.action.UNINSTALL_SHORTCUT");
-        fragActivity.sendBroadcast(putShortCutIntent);
-
-        putShortCutIntent.setAction("com.android.launcher.action.INSTALL_SHORTCUT");
-        fragActivity.sendBroadcast(putShortCutIntent);
-    }
-    */
 }

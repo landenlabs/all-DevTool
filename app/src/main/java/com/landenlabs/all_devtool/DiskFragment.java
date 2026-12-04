@@ -21,8 +21,8 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static android.os.Environment.DIRECTORY_DOWNLOADS;
-import static com.landenlabs.all_devtool.FileBrowserFragment.isBit;
 import static com.landenlabs.all_devtool.shortcuts.util.SysUtils.runShellCmd;
 
 import android.Manifest;
@@ -32,7 +32,6 @@ import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -42,7 +41,6 @@ import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.provider.Settings;
 import android.text.TextUtils;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -56,6 +54,8 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
+import com.landenlabs.all_devtool.shortcuts.util.FileUtil;
+import com.landenlabs.all_devtool.shortcuts.util.SysUtils;
 import com.landenlabs.all_devtool.dialogs.FileBrowseDialog;
 import com.landenlabs.all_devtool.shortcuts.util.ListInfo;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
@@ -63,7 +63,6 @@ import com.landenlabs.all_devtool.shortcuts.util.Utils;
 import com.landenlabs.all_devtool.util.OsUtils;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -71,7 +70,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Scanner;
 import java.util.UUID;
 
 /**
@@ -81,6 +79,8 @@ import java.util.UUID;
  */
 @SuppressWarnings("Convert2Lambda")
 public class DiskFragment extends DevFragment implements View.OnClickListener {
+
+    private static final int TAB_SIZE = 8;
 
     final static int SUMMARY_LAYOUT = R.layout.disk_list_row;
     public static final String s_name = "Disk";
@@ -96,8 +96,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
     CheckBox m_storageCb;
 
     Map<String, String> m_javaDirList;
-    Map<String, String> m_duList;
-    Map<String, String> m_lsList;
     Map<String, String> m_duMntList;
     Map<String, String> m_mntList;
     Map<String, String> m_duStorageList;
@@ -118,70 +116,11 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         return new DiskFragment();
     }
 
-    public static String expandTabs(String str, int tabSize) {
-        if (str == null)
-            return null;
-        StringBuilder buf = new StringBuilder(str.length() + tabSize);
-        int col = 0;
-        for (int i = 0; i < str.length(); i++) {
-            char c = str.charAt(i);
-            switch (c) {
-                case '\n':
-                    col = 0;
-                    buf.append(c);
-                    break;
-                case '\t':
-                    buf.append(spaces(tabSize - col % tabSize));
-                    col += tabSize - col % tabSize;
-                    break;
-                default:
-                    col++;
-                    buf.append(c);
-                    break;
-            }
-        }
-        return buf.toString();
-    }
 
     // ============================================================================================
     // Fragment methods
 
-    public static StringBuilder spaces(int n) {
-        StringBuilder buf = new StringBuilder(n);
-        for (int sp = 0; sp < n; sp++)
-            buf.append(" ");
-        return buf;
-    }
 
-    /**
-     * @param diskFileName example /proc/cpuinfo
-     * @param splitPat     Ex  " " or ": "
-     * @param splitMinCnt  Ex 1
-     */
-    @SuppressWarnings("SameParameterValue")
-    private static ArrayList<String> readFile(String diskFileName, String splitPat,
-            int splitMinCnt) {
-        ArrayList<String> list = new ArrayList<>();
-        try {
-            Scanner scan = new Scanner(new File(diskFileName));
-            while (scan.hasNextLine()) {
-                String line = scan.nextLine();
-                String[] vals = line.split(splitPat);
-                if (vals.length > splitMinCnt) {
-                    list.add(line);
-                    // map.put(vals[0].trim(), vals[1].trim());
-                }
-            }
-        } catch (Exception ex) {
-            list.add("Failed " + ex.getMessage());
-            Log.e("readFile", ex.getMessage());
-
-            // File inFile = new File(diskFileName);
-            // boolean canRead = inFile.canRead();
-        }
-
-        return list;
-    }
 
     // ============================================================================================
     // Permission
@@ -192,14 +131,11 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
     @Override
     public View onCreateView(
@@ -238,7 +174,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
                         Toast.LENGTH_LONG).show();
 
                 // CheckPermissions calls updateList if permission granted.
-                checkPermissions(Manifest.permission.PACKAGE_USAGE_STATS, Manifest.permission.READ_EXTERNAL_STORAGE);
+                checkPermissions(Manifest.permission.PACKAGE_USAGE_STATS);
             }
         });
 
@@ -277,22 +213,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
                             }
                         });
                     }
-                    /*
-                    ShowMessage(field.getText() + "\n" + value.getText()).setOnShowListener(new DialogInterface.OnShowListener() {
-                        @Override
-                        public void onShow(DialogInterface dialog) {
-                            Button btn = ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE);
-                            if (btn != null) {
-                                btn.setOnClickListener(new View.OnClickListener() {
-                                    @Override
-                                    public void onClick(View v) {
-                                        fireIntentOn(field.getText().toString(), value.getText().toString(), grpPos);
-                                    }
-                                });
-                            }
-                        }
-                    });
-                    */
 
                 }
                 return false;
@@ -403,199 +323,171 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         m_writeGrantedCb.setChecked(hasWritePermission());
         addString("Permission", hasWritePermission() ? "Granted Write" : "Denied Write");
 
-        if (true) {
-            m_javaDirList = new LinkedHashMap<>();
+        m_javaDirList = new LinkedHashMap<>();
+        try {
+            addFile("getFilesDir", requireActivity().getApplicationContext().getDataDir());
+
             try {
-                addFile("getFilesDir", requireActivity().getApplicationContext().getDataDir());
+                //noinspection deprecation
+                addFile("getDir(null)",
+                        requireContext().getDir(null, Context.MODE_WORLD_READABLE));
+            } catch (Exception ignored) {
+            }
 
-                try {
-                    //noinspection deprecation
-                    addFile("getDir(null)",
-                            requireContext().getDir(null, Context.MODE_WORLD_READABLE));
-                } catch (Exception ignored) {
-                }
+            try {
+                addFile("getFilesDir", requireActivity().getFilesDir());
+            } catch (Exception ignored) {
+            }
 
-                try {
-                    addFile("getFilesDir", requireActivity().getFilesDir());
-                } catch (Exception ignored) {
-                }
+            try {
+                addFile("getCacheDir", requireActivity().getCacheDir());
+            } catch (Exception ignored) {
+            }
 
-                try {
-                    addFile("getCacheDir", requireActivity().getCacheDir());
-                } catch (Exception ignored) {
-                }
 
-                if (false) {
-                    try {
-                        String FILENAME = "test.txt";
-                        String string = "hello world!";
+            addString("External State", Environment.getExternalStorageState());
 
-                        FileOutputStream fos =
-                                requireContext().openFileOutput(FILENAME, Context.MODE_PRIVATE);
-                        fos.write(string.getBytes());
-                        addString("openFileOutput", fos.toString());
-                        fos.close();
-                    } catch (Exception ignored) {
+            try {
+                addFile("getExternalCacheDir", requireActivity().getExternalCacheDir());
+            } catch (Exception ignored) {
+            }
+
+            try {
+                // getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                addFile("getExternalCacheDir", requireActivity().getExternalFilesDir(null));
+            } catch (Exception ignored) {
+            }
+
+            addFile("getExternalStorageDirectory", Environment.getExternalStorageDirectory());
+            m_javaDirList.put("isExternalStorageEmulated",
+                    (Environment.isExternalStorageEmulated() ? "yes" : "no"));
+            m_javaDirList.put("isExternalStorageRemovable",
+                    (Environment.isExternalStorageRemovable() ? "yes" : "no"));
+            addFile("external downloads", Environment.getExternalStoragePublicDirectory(
+                    DIRECTORY_DOWNLOADS));
+            addFile("getRootDirectory", Environment.getRootDirectory());
+
+        } catch (Exception ex) {
+            addString("Exception", ex.getMessage());
+        }
+
+        addString("java dir\n[rwx]=owner [RWX]=world", m_javaDirList);
+
+        if (m_storageCb.isChecked()) {
+            try {
+                StorageManager storageManager = getServiceSafe(Context.STORAGE_SERVICE);
+                if (storageManager != null) {
+                    List<StorageVolume> volumes = storageManager.getStorageVolumes();
+                    StorageVolume storageVolume = storageManager.getPrimaryStorageVolume();
+                    // UUID volumeId = storageManager.getUuidForPath(file);
+                    // UUID storageUuid;
+                    // long bytes = storageManager.getCacheQuotaBytes(storageUuid);
+                    int idx = 0;
+                    for (StorageVolume volume : volumes) {
+                        Map<String, String> volumeList = new HashMap<>();
+
+                        volumeList.put("Description",
+                                volume.getDescription(requireContext()));
+                        volumeList.put("State", volume.getState());
+                        volumeList.put("Primary", String.valueOf(volume.isPrimary()));
+                        volumeList.put("Removable", String.valueOf(volume.isRemovable()));
+                        volumeList.put("Emulated", String.valueOf(volume.isEmulated()));
+                        String uuidStr = volume.getUuid();
+                        // uuidStr = volume.getNormalizedUuid();
+                        if (TextUtils.isEmpty(uuidStr)) {
+                            UUID uuid = UUID.fromString(uuidStr);
+                            volumeList.put("UUID", uuidStr);
+                            volumeList.put("vol size ",
+                                    String.format("%,d", storageManager.getAllocatableBytes(uuid)));
+                        }
+
+                        // storageManager.getAllocatableBytes()
+                        addString("volumne " + idx++, volumeList);
+                    }
+
+                    UUID uuid = storageManager.getUuidForPath(Environment.getDataDirectory());
+                    if (uuid != null) {
+                        Map<String, String> volumeList = new HashMap<>();
+
+                        volumeList.put("vol path",
+                                Environment.getDataDirectory().getAbsolutePath());
+                        volumeList.put("vol size ",
+                                String.format("%,d", storageManager.getAllocatableBytes(uuid)));
+                        volumeList.put("vol cache quota",
+                                String.format("%,d", storageManager.getCacheQuotaBytes(uuid)));
+                        volumeList.put("vol cache  size ",
+                                String.format("%,d", storageManager.getCacheSizeBytes(uuid)));
+
+                        addString("vol Data Dir ", volumeList);
                     }
                 }
-
-                addString("External State", Environment.getExternalStorageState());
-
-                try {
-                    addFile("getExternalCacheDir", requireActivity().getExternalCacheDir());
-                } catch (Exception ignored) {
-                }
-
-                try {
-                    // getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-                    addFile("getExternalCacheDir", requireActivity().getExternalFilesDir(null));
-                } catch (Exception ignored) {
-                }
-
-                addFile("getExternalStorageDirectory", Environment.getExternalStorageDirectory());
-                m_javaDirList.put("isExternalStorageEmulated",
-                        (Environment.isExternalStorageEmulated() ? "yes" : "no"));
-                m_javaDirList.put("isExternalStorageRemovable",
-                        (Environment.isExternalStorageRemovable() ? "yes" : "no"));
-                addFile("external downloads", Environment.getExternalStoragePublicDirectory(
-                        DIRECTORY_DOWNLOADS));
-                addFile("getRootDirectory", Environment.getRootDirectory());
-
             } catch (Exception ex) {
                 addString("Exception", ex.getMessage());
             }
-
-            addString("java dir\n[rwx]=owner [RWX]=world", m_javaDirList);
         }
 
-        if (true) {
-            if (m_storageCb.isChecked()) {
-                try {
-                    StorageManager storageManager = getServiceSafe(Context.STORAGE_SERVICE);
-                    if (storageManager != null) {
-                        List<StorageVolume> volumes = storageManager.getStorageVolumes();
-                        StorageVolume storageVolume = storageManager.getPrimaryStorageVolume();
-                        // UUID volumeId = storageManager.getUuidForPath(file);
-                        // UUID storageUuid;
-                        // long bytes = storageManager.getCacheQuotaBytes(storageUuid);
-                        int idx = 0;
-                        for (StorageVolume volume : volumes) {
-                            Map<String, String> volumeList = new HashMap<>();
+        if (m_diskUsageCb.isChecked()) {
+            m_duStorageList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"ls", "-l", "/storage"});
+            addString("ls -l /storage", m_duStorageList);
+            m_duStorageList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"du", "-chHLd", "2", "/storage"});
+            addString("du -chHLd 2 /storage", m_duStorageList);
 
-                            volumeList.put("Description",
-                                    volume.getDescription(requireContext()));
-                            volumeList.put("State", volume.getState());
-                            volumeList.put("Primary", String.valueOf(volume.isPrimary()));
-                            volumeList.put("Removable", String.valueOf(volume.isRemovable()));
-                            volumeList.put("Emulated", String.valueOf(volume.isEmulated()));
-                            String uuidStr = volume.getUuid();
-                            // uuidStr = volume.getNormalizedUuid();
-                            if (TextUtils.isEmpty(uuidStr)) {
-                                UUID uuid = UUID.fromString(uuidStr);
-                                volumeList.put("UUID", uuidStr);
-                                volumeList.put("vol size ",
-                                        String.format("%,d", storageManager.getAllocatableBytes(uuid)));
-                            }
+            m_duMntList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"ls", "-l", "/mnt"});
+            addString("ls -l /mnt", m_duMntList);
+            m_duMntList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"du", "-chHLd", "1", "/mnt/"});
+            addString("du -chHLs /mnt", m_duMntList);
 
-                            // storageManager.getAllocatableBytes()
-                            addString("volumne " + idx++, volumeList);
-                        }
-
-                        UUID uuid = storageManager.getUuidForPath(Environment.getDataDirectory());
-                        if (uuid != null) {
-                            Map<String, String> volumeList = new HashMap<>();
-
-                            volumeList.put("vol path",
-                                    Environment.getDataDirectory().getAbsolutePath());
-                            volumeList.put("vol size ",
-                                    String.format("%,d", storageManager.getAllocatableBytes(uuid)));
-                            volumeList.put("vol cache quota",
-                                    String.format("%,d", storageManager.getCacheQuotaBytes(uuid)));
-                            volumeList.put("vol cache  size ",
-                                    String.format("%,d", storageManager.getCacheSizeBytes(uuid)));
-
-                            addString("vol Data Dir ", volumeList);
-                        }
-                    }
-                } catch (Exception ex) {
-                    addString("Exception", ex.getMessage());
-                }
-            }
+            String sdCard = Environment.getExternalStorageDirectory().getPath();
+            m_duSdcardList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"ls", "-l", sdCard});
+            addString("ls -l " + sdCard, m_duSdcardList);
+            m_duSdcardList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"du", "-chHL", sdCard});
+            // m_duSdcardList = SysUtils.getShellCmd(TAB_SIZE, new String[] { "du", "-chHL", "/sdcard/" });
+            addString("du -chHL /sdcard", m_duSdcardList);
         }
-        if (true) {
-            if (false) {
-                m_lsList = getShellCmd(new String[]{"ls", "-l"});
-                addString("ls -l", m_lsList);
+
+        if (m_fileSystemCb.isChecked()) {
+            m_dfList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"df"});
+            addString("df", m_dfList);
+
+            m_mntList = SysUtils.getShellCmd(TAB_SIZE, new String[]{"mount"});
+            addString("mount", m_mntList);
+        }
+
+
+        if (m_diskStatsCb.isChecked()) {
+            // m_diskDumpStats = SysUtils.getShellCmd(TAB_SIZE, new String[]{"dumpsys", "diskstats"});
+            // addString("dumpsys diskstats", m_diskDumpStats);
+
+            /*
+                // Readable on Oreo
+                m_diskProcStats = FileUtil.readLines("/proc/cpuinfo", " ", 2);
+                m_diskProcStats = FileUtil.readLines("/proc/meminfo", " ", 2);
+
+                // Not readavble
+                m_diskProcStats = FileUtil.readLines("/proc/devices", " ", 2);
+                m_diskProcStats = FileUtil.readLines("/proc/filesystems", " ", 2);
+            */
+
+            // Oreo does not allow access
+            m_diskProcStats = FileUtil.readLines("/proc/diskstats", " ", 2);
+            Map<String, String> diskProcStatsMap = new LinkedHashMap<>();
+            int rowCnt = 0;
+            for (String rowStr : m_diskProcStats) {
+                diskProcStatsMap.put(String.format("%3d", rowCnt), rowStr);
+                rowCnt++;
             }
-            if (false) {
-                m_duList = getFileList(new String[]{"du", "-ks", "/"}, "[^ ]+ ([^:]+).*", "$1",
-                        ".*/(proc|acct|dev)/.*");
-                addString("du -ks /", m_duList);
+            addString("/proc/diskstats/", diskProcStatsMap);
+        }
+
+        if (m_mountsCb.isChecked()) {
+            m_mounts = FileUtil.readLines("/proc/mounts", " ", 2);
+            Map<String, String> mountsMap = new LinkedHashMap<>();
+            int rowCnt = 0;
+            for (String rowStr : m_mounts) {
+                mountsMap.put(String.format("%3d", rowCnt), rowStr);
+                rowCnt++;
             }
-
-            if (m_diskUsageCb.isChecked()) {
-                m_duStorageList = getShellCmd(new String[]{"ls", "-l", "/storage"});
-                addString("ls -l /storage", m_duStorageList);
-                m_duStorageList = getShellCmd(new String[]{"du", "-chHLd", "2", "/storage"});
-                addString("du -chHLd 2 /storage", m_duStorageList);
-
-                m_duMntList = getShellCmd(new String[]{"ls", "-l", "/mnt"});
-                addString("ls -l /mnt", m_duMntList);
-                m_duMntList = getShellCmd(new String[]{"du", "-chHLd", "1", "/mnt/"});
-                addString("du -chHLs /mnt", m_duMntList);
-
-                String sdCard = Environment.getExternalStorageDirectory().getPath();
-                m_duSdcardList = getShellCmd(new String[]{"ls", "-l", sdCard});
-                addString("ls -l " + sdCard, m_duSdcardList);
-                m_duSdcardList = getShellCmd(new String[]{"du", "-chHL", sdCard});
-                // m_duSdcardList = getShellCmd(new String[] { "du", "-chHL", "/sdcard/" });
-                addString("du -chHL /sdcard", m_duSdcardList);
-            }
-
-            if (m_fileSystemCb.isChecked()) {
-                m_dfList = getShellCmd(new String[]{"df"});
-                addString("df", m_dfList);
-
-                m_mntList = getShellCmd(new String[]{"mount"});
-                addString("mount", m_mntList);
-            }
-
-
-            if (m_diskStatsCb.isChecked()) {
-                // m_diskDumpStats = getShellCmd(new String[]{"dumpsys", "diskstats"});
-                // addString("dumpsys diskstats", m_diskDumpStats);
-
-                /*
-                    // Readable on Oreo
-                    m_diskProcStats = readFile("/proc/cpuinfo", " ", 1);
-                    m_diskProcStats = readFile("/proc/meminfo", " ", 1);
-
-                    // Not readavble
-                    m_diskProcStats = readFile("/proc/devices", " ", 1);
-                    m_diskProcStats = readFile("/proc/filesystems", " ", 1);
-                */
-
-                // Oreo does not allow access
-                m_diskProcStats = readFile("/proc/diskstats", " ", 1);
-                Map<String, String> diskProcStatsMap = new LinkedHashMap<>();
-                int rowCnt = 0;
-                for (String rowStr : m_diskProcStats) {
-                    diskProcStatsMap.put(String.format("%3d", rowCnt), rowStr);
-                    rowCnt++;
-                }
-                addString("/proc/diskstats/", diskProcStatsMap);
-            }
-
-            if (m_mountsCb.isChecked()) {
-                m_mounts = readFile("/proc/mounts", " ", 1);
-                Map<String, String> mountsMap = new LinkedHashMap<>();
-                int rowCnt = 0;
-                for (String rowStr : m_mounts) {
-                    mountsMap.put(String.format("%3d", rowCnt), rowStr);
-                    rowCnt++;
-                }
-                addString("/proc/mounts/", mountsMap);
-            }
+            addString("/proc/mounts/", mountsMap);
         }
 
         if (firstTime ||
@@ -667,20 +559,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
 
     // =============================================================================================
 
-    private Map<String, String> getShellCmd(String[] shellCmd) {
-        Map<String, String> mapList = new LinkedHashMap<>();
-        ArrayList<String> responseList = runShellCmd(shellCmd);
-        for (String line : responseList) {
-            String[] vals = line.split(": ");
-            if (vals.length > 1) {
-                mapList.put(vals[0], vals[1]);
-            } else {
-                line = expandTabs(line, 8);
-                mapList.put(line, "");
-            }
-        }
-        return mapList;
-    }
 
 
     // =============================================================================================
@@ -710,24 +588,6 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         try {
             File root = new File(value);
             if (root.exists()) {
-                /*
-                Uri uri = Uri.fromFile(root);
-                Intent intent = new Intent();
-                intent.setAction(android.content.Intent.ACTION_VIEW);
-                // intent.setAction(android.content.Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_BROWSABLE);
-                // intent.setDataAndType(uri, "file/*");
-                // intent.setDataAndType(uri, "directory/*");
-                // intent.setClassName("com.android.browser", "com.android.browser.BrowserActivity");
-                intent.setData(uri);
-                // startActivityForResult(intent, 1);
-                startActivity(intent);
-
-                // intent.setAction(android.content.Intent.ACTION_GET_CONTENT);
-                // intent.setDataAndType(uri, "*");
-                // startActivity(Intent.createChooser(intent, "Open folder"));
-
-                */
                 m_fileOpenDialog = new FileBrowseDialog(this.requireActivity(), "Browse",
                         this.requireActivity().getWindow().getDecorView().getHeight(), null);
 
@@ -783,7 +643,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
             if ((groupPosition & 1) == 1)
                 expandView.setBackgroundColor(0);
             else
-                expandView.setBackgroundColor(0x80d0ffe0);
+                expandView.setBackgroundColor(Utils.ROW_COLOR_ALT);
 
             return expandView;
         }
@@ -848,7 +708,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
             if ((groupPosition & 1) == 1)
                 summaryView.setBackgroundColor(0);
             else
-                summaryView.setBackgroundColor(0x80d0ffe0);
+                summaryView.setBackgroundColor(Utils.ROW_COLOR_ALT);
 
             return summaryView;
         }
@@ -859,4 +719,8 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         }
     }
 
+
+    private static boolean isBit(int val, int mask) {
+        return (val & mask) != 0;
+    }
 }

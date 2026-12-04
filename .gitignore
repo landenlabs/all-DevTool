@@ -27,3 +27,7 @@ accounts.xml
 git-notes.txt
 google-services.json
 release.properties
+
+# Release shrinker rules must be tracked (overrides *.txt above)
+!app/proguard-rules.txt
+!playstore/**/*.txt

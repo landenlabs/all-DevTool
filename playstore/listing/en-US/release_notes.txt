@@ -1,0 +1,11 @@
+6.12.01
+• Fits correctly between the status and navigation bars
+• New tablet layout with a side page list
+• Screen page now measures the full display
+• Dark theme on all pages, also in system light mode
+• Fixed Play services warning that could not be dismissed
+• Fixed crash when searching with special characters
+• Fixed permission requests on Android 8 to 11
+• Removed the Files page and storage permissions
+• Privacy policy link in About
+• Updated libraries

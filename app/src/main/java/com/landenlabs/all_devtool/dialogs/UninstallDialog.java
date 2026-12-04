@@ -145,31 +145,6 @@ public class UninstallDialog extends DialogFragment {
         }
     }
 
-    /*
-      only works if owner of app.
-
-    public boolean uninstallPackage(Context context, String packageName) {
-        PackageManager packageManger = context.getPackageManager();
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            PackageInstaller packageInstaller = packageManger.getPackageInstaller();
-            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
-                    PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            params.setAppPackageName(packageName);
-            int sessionId;
-            try {
-                sessionId = packageInstaller.createSession(params);
-            } catch (IOException e) {
-                e.printStackTrace();
-                return false;
-            }
-            packageInstaller.uninstall(packageName, PendingIntent.getBroadcast(context, sessionId,
-                    new Intent("android.intent.action.MAIN"), 0).getIntentSender());
-            return true;
-        }
-        System.err.println("old sdk");
-        return false;
-    }
-    */
 
     static final String PKGINFO_LIST = "pkg_list";
     static final String PKG_IDX = "pkg_idx";

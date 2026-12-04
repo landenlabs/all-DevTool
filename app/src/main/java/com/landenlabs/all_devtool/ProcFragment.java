@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static android.content.Context.HARDWARE_PROPERTIES_SERVICE;
 import static android.os.HardwarePropertiesManager.DEVICE_TEMPERATURE_BATTERY;
 import static android.os.HardwarePropertiesManager.DEVICE_TEMPERATURE_CPU;
@@ -29,7 +30,6 @@ import static android.os.HardwarePropertiesManager.TEMPERATURE_CURRENT;
 import static com.landenlabs.all_devtool.shortcuts.util.SysUtils.runShellCmd;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.HardwarePropertiesManager;
@@ -50,6 +50,7 @@ import android.widget.ToggleButton;
 
 import androidx.annotation.NonNull;
 
+import com.landenlabs.all_devtool.shortcuts.util.FileUtil;
 import com.landenlabs.all_devtool.shortcuts.util.ListInfo;
 import com.landenlabs.all_devtool.shortcuts.util.SearchList;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
@@ -61,7 +62,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
@@ -101,14 +101,11 @@ public class ProcFragment extends DevFragment {
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
 
 // ============================================================================================
@@ -215,27 +212,25 @@ public class ProcFragment extends DevFragment {
         boolean firstTime = m_list.isEmpty();
 
         if (m_list.isEmpty()) {
-            if (true) {
-                addString("BOARD", Build.BOARD);
-                addString("BOOTLOADER", Build.BOOTLOADER);
-                addString("BRAND", Build.BRAND);
-                addString("CPU_ABI", Build.CPU_ABI);
-                addString("CPU_ABI2", Build.CPU_ABI2);
-                addString("OS.ARCH", System.getProperty("os.arch"));
-                if (Build.VERSION.SDK_INT >= 21) {
-                    // addString("SUPPORTED_ABIS", Arrays.toString(Build.SUPPORTED_ABIS));
-                    if (Build.SUPPORTED_32_BIT_ABIS != null && Build.SUPPORTED_32_BIT_ABIS.length > 0) {
-                        addString("32_BIT_ABIS", Arrays.toString(Build.SUPPORTED_32_BIT_ABIS));
-                    } else {
-                        addString("64_BIT_ABIS", Arrays.toString(Build.SUPPORTED_64_BIT_ABIS));
-                    }
+            addString("BOARD", Build.BOARD);
+            addString("BOOTLOADER", Build.BOOTLOADER);
+            addString("BRAND", Build.BRAND);
+            addString("CPU_ABI", Build.CPU_ABI);
+            addString("CPU_ABI2", Build.CPU_ABI2);
+            addString("OS.ARCH", System.getProperty("os.arch"));
+            if (Build.VERSION.SDK_INT >= 21) {
+                // addString("SUPPORTED_ABIS", Arrays.toString(Build.SUPPORTED_ABIS));
+                if (Build.SUPPORTED_32_BIT_ABIS != null && Build.SUPPORTED_32_BIT_ABIS.length > 0) {
+                    addString("32_BIT_ABIS", Arrays.toString(Build.SUPPORTED_32_BIT_ABIS));
+                } else {
+                    addString("64_BIT_ABIS", Arrays.toString(Build.SUPPORTED_64_BIT_ABIS));
                 }
-
-                addString("DEVICE", Build.DEVICE);
-                addString("MANUFACTURER", Build.MANUFACTURER);
-                addString("MODEL", Build.MODEL);
-                addString("PRODUCT", Build.PRODUCT);
             }
+
+            addString("DEVICE", Build.DEVICE);
+            addString("MANUFACTURER", Build.MANUFACTURER);
+            addString("MODEL", Build.MODEL);
+            addString("PRODUCT", Build.PRODUCT);
 
             /*
                 HardwarePropertiesManager hwpm = (HardwarePropertiesManager) getSystemService(this.HARDWARE_PROPERTIES_SERVICE);
@@ -245,72 +240,54 @@ public class ProcFragment extends DevFragment {
                 pm.isSustainedPerformanceModeSupported()
                 activity.getWindow().setSustainedPerformanceMode(true)
              */
-            if (true) {
+            if (Build.VERSION.SDK_INT >= 24) {
+                HardwarePropertiesManager hwpm = getServiceSafe(HARDWARE_PROPERTIES_SERVICE);
+
                 if (Build.VERSION.SDK_INT >= 24) {
-                    HardwarePropertiesManager hwpm = getServiceSafe(HARDWARE_PROPERTIES_SERVICE);
-
-                    if (Build.VERSION.SDK_INT >= 24) {
-                        try {
-                            Map<String, String> temperatureItems = new HashMap<>();
-                            float[] tcpu = hwpm.getDeviceTemperatures(DEVICE_TEMPERATURE_CPU,
-                                    TEMPERATURE_CURRENT);
-                            float[] tgpu = hwpm.getDeviceTemperatures(DEVICE_TEMPERATURE_GPU,
-                                    TEMPERATURE_CURRENT);
-                            float[] tbat = hwpm.getDeviceTemperatures(DEVICE_TEMPERATURE_BATTERY,
-                                    TEMPERATURE_CURRENT);
-                            temperatureItems.put(" CPU", String.format("%.1f", tcpu[0]));
-                            temperatureItems.put(" GPU", String.format("%.1f", tgpu[0]));
-                            temperatureItems.put(" Battery", String.format("%.1f", tbat[0]));
-                            addMap("Temperatures", temperatureItems);
-                        } catch (Throwable tr) {
-                            Log.e("Hardware properties", "access failed", tr);
-                        }
+                    try {
+                        Map<String, String> temperatureItems = new HashMap<>();
+                        float[] tcpu = hwpm.getDeviceTemperatures(DEVICE_TEMPERATURE_CPU,
+                                TEMPERATURE_CURRENT);
+                        float[] tgpu = hwpm.getDeviceTemperatures(DEVICE_TEMPERATURE_GPU,
+                                TEMPERATURE_CURRENT);
+                        float[] tbat = hwpm.getDeviceTemperatures(DEVICE_TEMPERATURE_BATTERY,
+                                TEMPERATURE_CURRENT);
+                        temperatureItems.put(" CPU", String.format("%.1f", tcpu[0]));
+                        temperatureItems.put(" GPU", String.format("%.1f", tgpu[0]));
+                        temperatureItems.put(" Battery", String.format("%.1f", tbat[0]));
+                        addMap("Temperatures", temperatureItems);
+                    } catch (Throwable tr) {
+                        Log.e("Hardware properties", "access failed", tr);
                     }
                 }
             }
-            if (true) {
-                ArrayList<ArrayList<String>> cpuInfoLists = readFile("/proc/cpuinfo", "",": ", 2);
-                for (ArrayList<String> cpuInfoList : cpuInfoLists) {
-                    Map<String, String> cpuItems = new HashMap<>();
-                    for (String line : cpuInfoList) {
-                        String[] vals = line.split(": ");
-                        cpuItems.put(vals[0], vals[1]);
-                    }
-                    addMap("CPU " + cpuInfoList.get(0), cpuItems);
+            ArrayList<ArrayList<String>> cpuInfoLists = readFile("/proc/cpuinfo", "",": ", 2);
+            for (ArrayList<String> cpuInfoList : cpuInfoLists) {
+                Map<String, String> cpuItems = new HashMap<>();
+                for (String line : cpuInfoList) {
+                    String[] vals = line.split(": ");
+                    cpuItems.put(vals[0], vals[1]);
+                }
+                addMap("CPU " + cpuInfoList.get(0), cpuItems);
+            }
+
+            ArrayList<String> listInfo = FileUtil.readLines("/proc/100/stat", " ", 2);
+            for (String line : listInfo) {
+                String[] vals = line.split(" ");
+                int rowCnt = 0;
+                for (String val : vals) {
+                    addString(String.format("100/stat %2d", rowCnt++), val);
                 }
             }
 
-            if (true) {
-                ArrayList<String> listInfo = readFile("/proc/100/stat", " ", 2);
-                for (String line : listInfo) {
-                    String[] vals = line.split(" ");
-                    int rowCnt = 0;
-                    for (String val : vals) {
-                        addString(String.format("100/stat %2d", rowCnt++), val);
-                    }
+            ArrayList<String> memList = getPkgMemInfo("com.wsiscroll.android.weather");
+            if (memList != null && memList.size() > 0) {
+                int rowCnt = 0;
+                for (String line : memList) {
+                    addString(String.format("pkgMem %3d", rowCnt++), line);
                 }
             }
 
-            if (true) {
-                ArrayList<String> memList = getPkgMemInfo("com.wsiscroll.android.weather");
-                if (memList != null && memList.size() > 0) {
-                    int rowCnt = 0;
-                    for (String line : memList) {
-                        addString(String.format("pkgMem %3d", rowCnt++), line);
-                    }
-                }
-            }
-
-            if (false) {
-                // Need android.permission.DUMP which is only allowed to system apps.
-                ArrayList<String> netList = runShellCmd(
-                        new String[] {"dumpsys", "netpolicy"});
-                ArrayList<String> pkgList = runShellCmd(
-                        new String[] {"dumpsys", "package"});
-
-                addString("netpolicy ", " " + netList.size());
-                addString("package ", " " + pkgList.size());
-            }
         }
 
         if (firstTime ||
@@ -369,26 +346,6 @@ public class ProcFragment extends DevFragment {
         return listOfList;
     }
 
-    @SuppressWarnings("SameParameterValue")
-    private static ArrayList<String> readFile(String filename,  String splitPat, int  minSplitCnt) {
-        ArrayList<String> list = new ArrayList<>();
-        try {
-            Scanner scan = new Scanner(new File(filename));
-            while (scan.hasNextLine()) {
-                String line = scan.nextLine();
-                String[] vals = line.split(splitPat);
-                if (vals.length >= minSplitCnt) {
-                    list.add(line);
-                    // map.put(vals[0].trim(), vals[1].trim());
-                }
-
-            }
-
-        } catch (Exception e) {
-            Log.e("getCpuInfoMap",Log.getStackTraceString(e));
-        }
-        return list;
-    }
 
     @SuppressWarnings("SameParameterValue")
     private static ArrayList<String> getPkgMemInfo(String packageName) {
@@ -455,15 +412,13 @@ public class ProcFragment extends DevFragment {
 
             String text = key + val;
 
-            if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                    || text.matches(m_filter)
-                    || Utils.containsIgnoreCase(text, m_filter))  ) {
-                expandView.setBackgroundColor(0x80ffff00);
+            if (Utils.matchesFilter(text, m_filter)) {
+                expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
             } else {
                 if ((groupPosition & 1) == 1)
                     expandView.setBackgroundColor(0);
                 else
-                    expandView.setBackgroundColor(0x80d0ffe0);
+                    expandView.setBackgroundColor(Utils.ROW_COLOR_ALT);
             }
 
             return expandView;
@@ -531,15 +486,13 @@ public class ProcFragment extends DevFragment {
             }
 
 
-            if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                    || text.matches(m_filter)
-                    || Utils.containsIgnoreCase(text, m_filter))  ) {
-                summaryView.setBackgroundColor(0x80ffff00);
+            if (Utils.matchesFilter(text, m_filter)) {
+                summaryView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
             } else {
                 if ((groupPosition & 1) == 1)
                     summaryView.setBackgroundColor(0);
                 else
-                    summaryView.setBackgroundColor(0x80d0ffe0);
+                    summaryView.setBackgroundColor(Utils.ROW_COLOR_ALT);
             }
 
             summaryView.setTag(groupPosition);

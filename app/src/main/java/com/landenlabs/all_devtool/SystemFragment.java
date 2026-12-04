@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 
 import android.Manifest;
@@ -38,7 +39,6 @@ import android.content.pm.ConfigurationInfo;
 import android.content.pm.FeatureInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.location.GpsSatellite;
@@ -46,8 +46,6 @@ import android.location.GpsStatus;
 import android.location.Location;
 import android.location.LocationManager;
 import android.location.LocationProvider;
-import android.net.wifi.WifiConfiguration;
-import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -107,7 +105,7 @@ public class SystemFragment extends DevFragment {
     private static final int MB = 1 << 20;
     public static final String s_name = "System";
     private static int m_rowColor1 = 0;
-    private static int m_rowColor2 = 0x80d0ffe0;
+    private static int m_rowColor2 = Utils.ROW_COLOR_ALT;
     private static final SimpleDateFormat m_timeFormat = new SimpleDateFormat("HH:mm:ss zz");
     final ArrayList<ListInfo> m_list = new ArrayList<>();
 
@@ -145,14 +143,11 @@ public class SystemFragment extends DevFragment {
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
     @Override
     public View onCreateView(
@@ -233,25 +228,6 @@ public class SystemFragment extends DevFragment {
         m_adapter = new BuildArrayAdapter(this.getActivity());
         m_listView.setAdapter(m_adapter);
 
-        /*
-        Thread thread = new Thread() {
-            @Override
-            public void run() {
-                try {
-                    AdvertisingIdClient.Info adInfo = AdvertisingIdClient.getAdvertisingIdInfo(requireContext());
-                    m_advertisingId = adInfo != null ? adInfo.getId() : "no ad id";
-                    m_list.get(m_advertisingIdIdx).m_valueStr = m_advertisingId;
-                    // TODO - refresh displaying of list.
-                } catch (Exception ex) {
-                    // exception.printStackTrace();
-                    LLOG.e("ad id", ex.getMessage());
-                }
-            }
-        };
-
-        // call thread start for background process
-        thread.start();
-         */
 
         return rootView;
     }
@@ -311,18 +287,6 @@ public class SystemFragment extends DevFragment {
             m_advertisingIdIdx = m_list.size();
             addBuild("Ad ID", m_advertisingId);
 
-            /*
-            try {
-                InstanceID instanceID = InstanceID.getInstance(getContext());
-                if (instanceID != null) {
-                    // Requires a Google Developer project ID.
-                    String authorizedEntity = "<need to make this on google developer site>";
-                    instanceID.getToken(authorizedEntity, GoogleCloudMessaging.INSTANCE_ID_SCOPE, null);
-                    addBuild("Instance ID", instanceID.getId());
-                }
-            } catch (Exception ex) {
-            }
-            */
         } catch (Exception ex) {
             LLOG.e(ex.getMessage());
         }
@@ -657,33 +621,31 @@ public class SystemFragment extends DevFragment {
         }
 
         // --------------- TEST - available services -------
-        if (true) {
-            Map<String, String> serviceList = new LinkedHashMap<>();
-            Field[] fields = Context.class.getDeclaredFields();
-            for (Field field : fields) {
-                if (Modifier.isStatic(field.getModifiers()) && Modifier.isFinal(field.getModifiers())) {
+        Map<String, String> serviceList = new LinkedHashMap<>();
+        Field[] fields = Context.class.getDeclaredFields();
+        for (Field field : fields) {
+            if (Modifier.isStatic(field.getModifiers()) && Modifier.isFinal(field.getModifiers())) {
 
-                    //  && isRightName(f.getName())
-                    String fieldType = field.getType().getName();
-                    if (fieldType.equals(String.class.getName()) && field.getName()
-                            .endsWith("_SERVICE")) {
-                        @SuppressWarnings("UnusedAssignment")
-                        String key = field.toString();
-                        try {
-                            key = field.get(null).toString();
-                            if (!"sensorhub".equals(key)) { // Galaxy crashes on sensorhub
-                                Object value = getActivity().getSystemService(key);
-                                if (value != null) {
-                                    serviceList.put(key, value.getClass().getSimpleName());
-                                }
+                //  && isRightName(f.getName())
+                String fieldType = field.getType().getName();
+                if (fieldType.equals(String.class.getName()) && field.getName()
+                        .endsWith("_SERVICE")) {
+                    @SuppressWarnings("UnusedAssignment")
+                    String key = field.toString();
+                    try {
+                        key = field.get(null).toString();
+                        if (!"sensorhub".equals(key)) { // Galaxy crashes on sensorhub
+                            Object value = getActivity().getSystemService(key);
+                            if (value != null) {
+                                serviceList.put(key, value.getClass().getSimpleName());
                             }
-                        } catch (Exception ignore) {
                         }
+                    } catch (Exception ignore) {
                     }
                 }
             }
-            addBuild("Services", serviceList);
         }
+        addBuild("Services", serviceList);
 
         // ----- User info -----
         try {
@@ -808,31 +770,6 @@ public class SystemFragment extends DevFragment {
     // ============================================================================================
     // Internal methods
 
-    private void clean_networks() {
-        StringBuilder sb = new StringBuilder();
-        final WifiManager wifiMgr = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wifiMgr != null && wifiMgr.isWifiEnabled() && wifiMgr.getDhcpInfo() != null) {
-            try {
-                List<WifiConfiguration> listWifiCfg = wifiMgr.getConfiguredNetworks();
-                for (WifiConfiguration wifiCfg : listWifiCfg) {
-
-                    if (wifiCfg.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.NONE)) {
-
-                        // Remove network connections with no Password.
-                        if (wifiMgr.removeNetwork(wifiCfg.networkId)) {
-                            sb.append(wifiCfg.SSID);
-                            sb.append("\n");
-                        }
-                    }
-                }
-            } catch (Exception ignore) {
-            }
-        }
-
-        if (sb.length() != 0) {
-            Toast.makeText(this.getContext(), "Removed Networks: " + sb.toString(), Toast.LENGTH_LONG).show();
-        }
-    }
 
     @Override
     public void onStop() {
@@ -879,10 +816,8 @@ public class SystemFragment extends DevFragment {
                 textView.setText(val);
 
                 String text = key + val;
-                if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                        || text.matches(m_filter)
-                        || Utils.containsIgnoreCase(text, m_filter))  ) {
-                    expandView.setBackgroundColor(0x80ffff00);
+                if (Utils.matchesFilter(text, m_filter)) {
+                    expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
                 } else {
                     if ((groupPosition & 1) == 1)
                         expandView.setBackgroundColor(m_rowColor1);
@@ -952,10 +887,8 @@ public class SystemFragment extends DevFragment {
             textView.setText(buildInfo.valueStr());
 
             String text = buildInfo.fieldStr() + buildInfo.valueStr();
-            if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                    || text.matches(m_filter)
-                    || Utils.containsIgnoreCase(text, m_filter))  ) {
-                summaryView.setBackgroundColor(0x80ffff00);
+            if (Utils.matchesFilter(text, m_filter)) {
+                summaryView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
             } else {
                 if ((groupPosition & 1) == 1)
                     summaryView.setBackgroundColor(m_rowColor1);

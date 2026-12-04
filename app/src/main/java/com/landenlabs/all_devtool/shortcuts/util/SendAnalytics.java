@@ -21,44 +21,65 @@
 
 package com.landenlabs.all_devtool.shortcuts.util;
 
-import android.app.Activity;
+import android.content.Context;
 import android.os.Bundle;
 
+import androidx.annotation.NonNull;
+
 import com.google.firebase.analytics.FirebaseAnalytics;
+import com.google.firebase.crashlytics.FirebaseCrashlytics;
+import com.landenlabs.all_devtool.BuildConfig;
 
 /**
- * Send Analytic events
- *
- * Enable / Disable firebasee console analytics -> debugView
+ * Firebase Analytics events and Crashlytics crash reporting.
+ * <p>
+ * Collection is disabled for debug builds so development runs do not pollute the console.
+ * <p>
+ * Enable / Disable firebase console analytics -> debugView
  *    adb shell setprop debug.firebase.analytics.app com.landenlabs.all_devtool
  *    adb shell setprop debug.firebase.analytics.app .none
- *
+ * Optionally enable verbose logging
+ *     adb shell setprop log.tag.FA VERBOSE
+ *     adb shell setprop log.tag.FA-SVC VERBOSE
+ *     adb logcat -v time -s FA FA-SVC
  *
  * https://console.firebase.google.com/project/all-devtool/analytics/
- *
+ * https://console.firebase.google.com/project/all-devtool/crashlytics/
  *
  * @author Dennis Lang
  */
 public class SendAnalytics {
     private static FirebaseAnalytics firebaseAnalytics;
+    private static FirebaseCrashlytics crashlytics;
 
-    public static void init(final Activity activity) {
-        // Obtain the FirebaseAnalytics instance.
-        // Optionally -  enable verbose logging
-        //     adb shell setprop log.tag.FA VERBOSE
-        //     adb shell setprop log.tag.FA-SVC VERBOSE
-        //     adb logcat -v time -s FA FA-SVC
-        firebaseAnalytics = FirebaseAnalytics.getInstance(activity);
+    public static void init(@NonNull Context context) {
+        boolean collect = !BuildConfig.DEBUG;
+        firebaseAnalytics = FirebaseAnalytics.getInstance(context.getApplicationContext());
+        firebaseAnalytics.setAnalyticsCollectionEnabled(collect);
+
+        crashlytics = FirebaseCrashlytics.getInstance();
+        crashlytics.setCrashlyticsCollectionEnabled(collect);
     }
 
     public static void event(String category, String action, String label) {
         if (firebaseAnalytics != null) {
             Bundle params = new Bundle();
-            // params.putString("category", category);
             params.putString("action", action);
             params.putString("label", label);
             firebaseAnalytics.logEvent(category, params);
         }
+        if (crashlytics != null) {
+            // Breadcrumb trail attached to the next crash report.
+            crashlytics.log(category + " " + action + " " + label);
+        }
     }
 
+    /**
+     * Report a caught (non-fatal) exception to Crashlytics.
+     */
+    public static void exception(@NonNull Throwable ex) {
+        if (crashlytics != null) {
+            crashlytics.recordException(ex);
+        }
+    }
 }

@@ -1,21 +1,23 @@
 // all-devtool
 apply plugin: 'com.android.application'
 
-// apply plugin: 'com.google.gms.google-services'
+// Firebase - requires app/google-services.json (not checked in, see .gitignore)
+apply plugin: 'com.google.gms.google-services'
+apply plugin: 'com.google.firebase.crashlytics'
 // File javaDocDstDir = file('../javadoc')
 
 android {
     namespace = 'com.landenlabs.all_devtool'
 
-    compileSdk = rootProject.apiSDK
+    compileSdk = rootProject.compileSDK
 
     defaultConfig {
         applicationId = 'com.landenlabs.all_devtool'
         minSdk = rootProject.minSDK
         targetSdk = rootProject.apiSDK
 
-        versionCode = 71129
-        versionName = '7.11.29'
+        versionCode = 61201
+        versionName = '6.12.01'
 
         // signingConfig signingConfigs.release
         resValue "string", "targetSdkVersion", targetSdkVersion.apiString
@@ -127,16 +129,17 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.annotation:annotation:1.10.0'
+    implementation 'androidx.annotation:annotation:1.11.0'
     implementation 'androidx.viewpager2:viewpager2:1.1.0'
     implementation 'androidx.appcompat:appcompat:1.8.0'
     implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
     implementation 'com.google.android.material:material:1.14.0'
 
     // Import the Firebase BoM
-    implementation platform('com.google.firebase:firebase-bom:34.17.0')
+    implementation platform('com.google.firebase:firebase-bom:35.2.0')
     // When using the BoM, don't specify versions in Firebase dependencies
     implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-crashlytics'
 
 
     implementation "com.google.android.gms:play-services-location:21.4.0"
@@ -164,9 +167,9 @@ dependencies {
     //releaseImplementation "com.squareup.leakcanary:leakcanary-android-no-op:${leakCanaryVersion}"
 
     // https://mvnrepository.com/artifact/com.androidplot/androidplot-core
-    implementation 'com.androidplot:androidplot-core:1.5.11'
+    implementation 'com.androidplot:androidplot-core:1.6.0'
     // https://mvnrepository.com/artifact/net.danlew/android.joda
-    implementation 'net.danlew:android.joda:2.14.2'
+    implementation 'net.danlew:android.joda:2.15.1'
 }
 
 // Rename app

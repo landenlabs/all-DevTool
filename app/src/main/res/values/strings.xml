@@ -24,6 +24,8 @@
 
     <string name="app_name">All DevTool</string>
     <string name="Theme">Theme</string>
+    <!-- Published from docs/privacy_policy.html via GitHub Pages -->
+    <string name="privacy_policy_url" translatable="false">https://landenlabs.github.io/all_DevTool/privacy_policy.html</string>
     <string name="app_description">Display build info, text sizes, themes, screen size</string>
 
     <string-array name="theme_array" tools:ignore="InconsistentArrays">
@@ -51,7 +53,6 @@
     <string name="num_title">"- Dimen / Attr -"</string>
     <string name="sensor_title">"- Sensor -"</string>
     <string name="console_title">"- Console -"</string>
-    <string name="package_title">"- Package -"</string>
     <string name="proc_title">"- Processor Info -"</string>
     <string name="disk_title">"- Disk Info -"</string>
 
@@ -136,29 +137,6 @@
 
     <string name="sys_menu_clean_networks">Clean Network List</string>
 
-    <string name="filebrowser_menu_sort_by_name">Sort by Name</string>
-    <string name="filebrowser_menu_sort_by_dir">Sort by Dir</string>
-    <string name="filebrowser_menu_sort_by_size">Sort by Size</string>
-    <string name="filebrowser_menu_sort_by_date">Sort by Date</string>
-
-    <string name="filebrowser_menu_root">Root</string>
-    <string name="filebrowser_menu_sdcard">Sdcard</string>
-    <string name="filebrowser_menu_download">Download</string>
-    <string name="filebrowser_menu_data">Data</string>
-    <string name="filebrowser_menu_dcim" >Dcim</string>
-    <string name="filebrowser_menu_documents">Documents</string>
-    <string name="filebrowser_menu_movies">Movies</string>
-    <string name="filebrowser_menu_music">Music</string>
-    <string name="filebrowser_menu_picture">Pictures</string>
-    <string name="filebrowser_menu_podcast">Podcast</string>
-    <string name="filebrowser_menu_ringtones">Ringtones</string>
-
-    <string name="filebrowser_menu_collapseAll">Collapse All</string>
-    <string name="filebrowser_menu_expandAll">Expand All</string>
-    <string name="filebrowser_delete">Delete</string>
-    <string name="filebrowser_search">Search</string>
-    <string name="filebrowser_show_extra">Show Extra</string>
-
     <string-array name="fb_load_array">
         <item>Root</item>
         <item>Sdcard</item>
@@ -185,9 +163,6 @@
 
     <string name="hr"></string>
 
-    <string name="text">Text</string>
-    <string name="bold">Bold</string>
-    <string name="italic">Italic</string>
     <string name="text_font_scale" formatted="true">Font Scale %1$.1f</string>
 
     <string name="select_dialog_style">Pick Dialog Style</string>

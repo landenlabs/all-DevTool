@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool.shortcuts.util;
 
+import java.util.regex.PatternSyntaxException;
 import static android.app.PendingIntent.FLAG_IMMUTABLE;
 import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 
@@ -80,24 +81,7 @@ public class Utils {
     // Theme
 
     public final static int sNoThemeIdx = -1;
-    public final static int sTheme_00  = 0; //android:style/Theme 
-    public final static int sTheme_01  = 1; //android:style/Theme.Black
-    public final static int sTheme_02  = 2; //android:style/Theme.WithActionBa
-    public final static int sTheme_03  = 3; //android:style/Theme.Translucent
-    public final static int sTheme_04  = 4; //android:style/Theme.Wallpaper
-    public final static int sTheme_05  = 5; //android:style/Theme.Holo.Light
-    public final static int sTheme_06  = 6; //android:style/Theme.Holo
-    public final static int sTheme_07  = 7; //android:style/Theme.Holo.Light.DarkActionBar
-    public final static int sTheme_08  = 8; //android:style/Theme.Holo.Dialog
-    public final static int sTheme_09  = 9; //android:style/Theme.Dialog
-    public final static int sTheme_10  = 10; //android:style/Theme.Panel
-    public final static int sTheme_11  = 11; //android:style/Theme.Material
-    public final static int sTheme_12  = 12; //android:style/Theme.Material.Light
-    public final static int sTheme_13  = 13; //android:style/Theme.Material.Light.DarkActionBar
-    public final static int sTheme_14  = 14;
-    public final static int sTheme_15  = 15;
-    public final static int sTheme_16  = 16;
-    public final static int sTheme_17  = 17;
+    private final static int sTheme_06  = 6; //android:style/Theme.Holo (default)
 
 
     private static int sThemeIdx = sNoThemeIdx;
@@ -124,8 +108,7 @@ public class Utils {
      */
     public static void onActivityCreateSetTheme(Activity activity) {
         if (sThemeIdx != sNoThemeIdx) {
-            activity.setTheme(GlobalInfo.getThemeResId(sThemeIdx));  // R.style.Theme_00 + sThemeId);
-            GlobalInfo.grabThemeSettings(activity);
+            activity.setTheme(GlobalInfo.getThemeResId(sThemeIdx));
         }
     }
 
@@ -135,6 +118,27 @@ public class Utils {
 
     public static <E> E last(E[] array) {
         return (array == null || array.length == 0) ? null : array[array.length-1];
+    }
+
+    /** Alternate (odd) list row background. */
+    public static final int ROW_COLOR_ALT = 0x80d0ffe0;
+    /** List row background when row matches search filter. */
+    public static final int ROW_COLOR_MATCH = 0x80ffff00;
+
+    /**
+     * @return true if filter is set and text matches it ("*" matches all) as a regex or
+     * case insensitive substring. Invalid regex input (user typed) is treated as plain text.
+     */
+    public static boolean matchesFilter(String text, String filter) {
+        if (TextUtils.isEmpty(filter) || text == null)
+            return false;
+        if (filter.equals("*") || containsIgnoreCase(text, filter))
+            return true;
+        try {
+            return text.matches(filter);
+        } catch (PatternSyntaxException ignore) {
+            return false;
+        }
     }
 
     public static boolean containsIgnoreCase(String src, String what) {
@@ -229,9 +233,6 @@ public class Utils {
         return deletedFiles;
     }
 
-    private static <typ> String joinPath(typ path1, typ path2) {
-        return new File(path1.toString(), path2.toString()).toString();
-    }
 
     // =============================================================================================
     // Display
@@ -264,38 +265,6 @@ public class Utils {
     // Math - earth
 
     private static final float EARTH_RADIUS_KM = 6371.009f; // kilometers
-    /**
-     * Spherical trigonometry laws allow calculating distance between 2 points on a sphere. The
-     * shortest distance between points A and B on Earth surface (assumed its has spherical form) is
-     * determined by formula:<br>
-     * <code>
-     * d = arccos {sin(Φa)*sin(Φb) + cos(Φa)*cos(Φb)*cos(Λa - Λb)}
-     * </code><br>
-     * where <code>Φa</code> and <code>Φb</code> - latitudes,<br>
-     * <code>Λa</code>, <code>Λb</code> - longitudes of appropriate points,<br>
-     * <code>d</code> - distance between the points measured in radians with the length of big arc
-     * of Earth globe. <br>
-     * Distance between points measured in kilometers can be calculated with formula: <br>
-     * <code>
-     * L = d*R
-     * </code><br>
-     * where <code>R</code> = 6371 km - the average radius of Earth globe.<br>
-     * In order to calculate distance between points located in different hemispheres
-     * (northern-southern or eastern-western hemispheres) the appropriate values of
-     * latitude/longitude should have different signs (+/-).
-     *
-     * @param g1Position
-     *            first LatLng object
-     * @param g2Position
-     *            second LatLng object
-     * @return distance in kilometers between provided positions.
-     */
-    public static double kilometersBetweenLatLng(LatLng g1Position, LatLng g2Position) {
-        return EARTH_RADIUS_KM
-                * Math.acos(Math.sin(Math.toRadians(g1Position.latitude)) * Math.sin(Math.toRadians(g2Position.latitude))
-                + Math.cos(Math.toRadians(g1Position.latitude)) * Math.cos(Math.toRadians(g2Position.latitude))
-                * Math.cos(Math.toRadians(g2Position.longitude - g1Position.longitude)));
-    }
 
     public static double kilometersBetweenLocations(Location g1Position, Location g2Position) {
         return EARTH_RADIUS_KM
@@ -307,21 +276,6 @@ public class Utils {
     // =============================================================================================
     // Colors
 
-    /**
-     * Blend two colors
-     *
-     * @param color1 24bit colors rgb
-     * @param color2 24bit colors rgb
-     * @param ratio  Percent of color1 to use.
-     * @return 24bit color = c1 * r + c2 * (1-r)
-     */
-    public static int blend(int color1, int color2, float ratio) {
-        final float inverseRation = 1f - ratio;
-        float r = (Color.red(color1) * ratio) + (Color.red(color2) * inverseRation);
-        float g = (Color.green(color1) * ratio) + (Color.green(color2) * inverseRation);
-        float b = (Color.blue(color1) * ratio) + (Color.blue(color2) * inverseRation);
-        return Color.rgb((int) r, (int) g, (int) b);
-    }
 
     /**
      * Blend two colors using their alpha
@@ -603,20 +557,6 @@ public class Utils {
         shareList(view.getContext(), bitmapList, null, what, "screenshot.png");
     }
 
-    /*
-    public static void shareScreen(FragmentActivity activity, String what, ActionProvider shareActionProvider) {
-        Bitmap screenBitmap = Utils.grabScreen(activity);
-        List<Bitmap> bitmapList = new ArrayList<>();
-        bitmapList.add(screenBitmap);
-        shareList(activity, bitmapList, null, what, "screenshot.png", shareActionProvider);
-        SendAnalytics.event(activity, "share", "screen", activity.getClass().getName());
-    }
-
-    public static String getScreenImagePath(View view, Activity activity) {
-        Bitmap viewBitmap = getBitmap(view);
-        return Images.Media.insertImage(activity.getContentResolver(), viewBitmap, "view.png", null);
-    }
-    */
 
     private static boolean isBitmapValid(Bitmap bitmap) {
         return bitmap != null && !bitmap.isRecycled() && bitmap.getHeight() * bitmap.getWidth() > 0;
@@ -701,26 +641,6 @@ public class Utils {
         SendAnalytics.event("Share", "share-screen", imageName);
     }
 
-    /*
-     * http://www.truiton.com/2013/03/android-take-screenshot-programmatically-and-send-email/
-     *
-     * Need permission -
-     * <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-     */
-    public static void sendMail(Activity activity, String path) {
-        Intent emailIntent = new Intent(android.content.Intent.ACTION_SEND);
-        emailIntent.putExtra(android.content.Intent.EXTRA_EMAIL,
-                new String[]{"receiver@website.com"});
-        emailIntent.putExtra(android.content.Intent.EXTRA_SUBJECT,
-                "Truiton Test Mail");
-        emailIntent.putExtra(android.content.Intent.EXTRA_TEXT,
-                "This is an autogenerated mail from Truiton's InAppMail app");
-        emailIntent.setType("image/png");
-        Uri myUri = Uri.parse("file://" + path);
-        emailIntent.putExtra(Intent.EXTRA_STREAM, myUri);
-        activity.startActivity(Intent.createChooser(emailIntent, "Send mail..."));
-        SendAnalytics.event("Share", "share-email", activity.getClass().getName());
-    }
 
     public static final int CLOCK_NOTIFICATION_ID = 1;
 

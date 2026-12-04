@@ -26,23 +26,21 @@ import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager.NameNotFoundException;
-import android.content.res.Configuration;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.StrictMode;
 import android.text.TextUtils;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
+import android.widget.ListView;
 
 import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -55,6 +53,8 @@ import com.landenlabs.all_devtool.shortcuts.util.SendAnalytics;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.UncaughtExceptionHandler;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
+
+import java.util.Locale;
 
 /**
  * Main activity for Dev Tool
@@ -85,80 +85,73 @@ import com.landenlabs.all_devtool.shortcuts.util.Utils;
 public class DevToolActivity extends AppCompatActivity {
 
     protected String startFrag;
+    /** adb test harness, debug builds only. */
+    @Nullable
+    private TestHarness m_testHarness;
 
-    // Prepare  permission request launcher
-    private final ActivityResultLauncher<String> requestPerm =
-            registerForActivityResult(new ActivityResultContracts.RequestPermission(),
-                    isGranted -> {
-                        if (isGranted) {
-                            LLOG.d("Permission granted");
-                        } else {
-                            LLOG.w( "Permission denied.");
-                        }
-                    });
+    // Runtime permission launcher, results forwarded to the current page.
+    private final ActivityResultLauncher<String[]> requestPerms =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), results -> {
+                LLOG.d("Permission results ", results.toString());
+                TabPagerAdapter tabAdapter = GlobalInfo.s_globalInfo.tabAdapter;
+                DevFragment devFragment = (tabAdapter != null) ? tabAdapter.getCurrentFragment() : null;
+                if (devFragment != null && !results.isEmpty()) {
+                    String[] permissions = results.keySet().toArray(new String[0]);
+                    int[] grants = new int[permissions.length];
+                    for (int idx = 0; idx < permissions.length; idx++) {
+                        grants[idx] = Boolean.TRUE.equals(results.get(permissions[idx]))
+                                ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED;
+                    }
+                    //noinspection deprecation
+                    devFragment.onRequestPermissionsResult(DevFragment.MY_PERMISSIONS_REQUEST, permissions, grants);
+                }
+            });
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // This tells the app to draw behind the system bars (draw edge-to-edge)
-        // See DevFragment - where padding is restored.
-        // See setOnApplyWindowInsetsListener
+        // Draw edge-to-edge (enforced when targeting API 35+), insets applied to pages by TabPagerAdapter.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
-        boolean DEBUG = (getApplicationInfo().flags & 2) != 0;
-
-        GlobalInfo.s_globalInfo.requestPerm = requestPerm;
+        GlobalInfo.s_globalInfo.requestPerms = requestPerms;
         GlobalInfo.s_globalInfo.mainFragActivity = this;
-        try {
-            GlobalInfo.s_globalInfo.isDebug =  (0 != (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE));
-            GlobalInfo.s_globalInfo.pkgName = getPackageName();
-            PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
-            GlobalInfo.s_globalInfo.version = pInfo.versionName;
-            // GlobalInfo.s_globalInfo.appName = pInfo.applicationInfo.name;
-        } catch (Exception ex) {
-            GlobalInfo.s_globalInfo.version = "7.11.29";
-        }
+        GlobalInfo.s_globalInfo.isDebug = BuildConfig.DEBUG;
+        GlobalInfo.s_globalInfo.pkgName = getPackageName();
+        GlobalInfo.s_globalInfo.version = BuildConfig.VERSION_NAME;
 
         LLOG.d("startup");  // call after global info setup completed.
 
-        /*
-        // See build.gradle to add
-        // debugCompile "com.squareup.leakcanary:leakcanary-android:${leakCanaryVersion}"
-        if (GlobalInfo.s_globalInfo.isDebug) {
-            LeakCanary.install(this.getApplication());
-        }
-        */
+        SendAnalytics.init(this);
+        UncaughtExceptionHandler.install(this);
 
         Utils.onActivityCreateSetTheme(this);
-
         setContentView(R.layout.main);
 
-        // Apply a listener to the root view of the fragment's layout
-        View root = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
-            // Get the insets for the system bars (Status Bar + Navigation Bar)
-            GlobalInfo.s_insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            return windowInsets;
+        setTitle(String.format(Locale.US, "%s v%s API=%d",
+                GlobalInfo.s_globalInfo.appName, GlobalInfo.s_globalInfo.version, Build.VERSION.SDK_INT));
+
+        // Initialize page pager, narrow layout uses top tab bar, wide layout (layout-w840dp) uses side rail.
+        ViewPager2 viewPager = Ui.viewById(this, R.id.pager);
+        TabLayout tabLayout = findViewById(R.id.tabs);
+        ListView tabRail = findViewById(R.id.tab_rail);
+        GlobalInfo.s_globalInfo.tabAdapter = new TabPagerAdapter(this, viewPager, tabLayout, tabRail);
+
+        // Pager fills the window, adapter pads pages (except Screen) to clear the system bars
+        // (status, navigation, display cutout and keyboard) and the tab bar.
+        // The window content view already includes the (overlay) action bar height in its top inset.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_layout), (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            GlobalInfo.s_globalInfo.tabAdapter.setSystemBarInsets(
+                    Insets.of(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom)));
+            return WindowInsetsCompat.CONSUMED;
         });
 
-        setTitle(String.format("%s v%s API=%d", GlobalInfo.s_globalInfo.appName, GlobalInfo.s_globalInfo.version,  Build.VERSION.SDK_INT));
-        // setTitle(GlobalInfo.s_globalInfo.appName + " v" + BuildConfig.VERSION_NAME + " API" + Build.VERSION.SDK_INT +  (BuildConfig.DEBUG ? " Debug" : ""));
+        SendAnalytics.event(getLocalClassName(), "create", "");
 
-        // Initialize tab pager
-        ViewPager2 viewPager = Ui.viewById(this, R.id.pager);
-        // viewPager.setUserInputEnabled(false);       // Disable swipe
-
-        TabLayout tabLayout = Ui.viewById(this, R.id.tabs);
-        GlobalInfo.s_globalInfo.tabAdapter = new TabPagerAdapter(this, viewPager, tabLayout);
-
-        GlobalInfo.grabThemeSettings(this);
-
-
-        SendAnalytics.init(this);
-        SendAnalytics.event(  this.getLocalClassName(), "create", "");
-
-        Intent intent = this.getIntent();
+        Intent intent = getIntent();
         if (intent != null) {
             String startupFrag = intent.getStringExtra(GlobalInfo.STARTUP_FRAG);
             if (!TextUtils.isEmpty(startupFrag)) {
@@ -167,19 +160,27 @@ public class DevToolActivity extends AppCompatActivity {
         }
 
         if (!TextUtils.isEmpty(startFrag)) {
-            viewPager.setCurrentItem(GlobalInfo.s_globalInfo.tabAdapter.findFragPos(startFrag, 0));
+            viewPager.setCurrentItem(GlobalInfo.s_globalInfo.tabAdapter.findFragPos(startFrag, 0), false);
         }
 
-        // In debug build - enable full StrictMode
-        if (false && DEBUG) {
-            StrictMode.setThreadPolicy(new StrictMode.ThreadPolicy.Builder()
-                    // .detectDiskReads()
-                    // .detectDiskWrites()
-                    // .detectNetwork()
-                    .detectAll()
-                    .penaltyLog()
-                    // .penaltyDeath()
-                    .build());
+        if (BuildConfig.DEBUG) {
+            m_testHarness = new TestHarness(this);
+        }
+    }
+
+    /**
+     * Running instance started again (shortcut or adb am start), switch to requested page.
+     */
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String startupFrag = intent.getStringExtra(GlobalInfo.STARTUP_FRAG);
+        if (!TextUtils.isEmpty(startupFrag)) {
+            int idx = GlobalInfo.s_globalInfo.tabAdapter.findFragPos(startupFrag, -1);
+            if (idx >= 0) {
+                GlobalInfo.s_globalInfo.tabAdapter.selectPage(idx);
+            }
         }
     }
 
@@ -190,6 +191,9 @@ public class DevToolActivity extends AppCompatActivity {
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menus, menu);
         menu.findItem( R.id.menu_lock_orientation).setChecked(GlobalInfo.s_globalInfo.isLockedOrientation);
+        if (m_testHarness != null) {
+            m_testHarness.setMenu(menu);
+        }
         return super.onCreateOptionsMenu(menu);
     }
 
@@ -227,22 +231,12 @@ public class DevToolActivity extends AppCompatActivity {
         }
 
         return super.onOptionsItemSelected(item);
-        // return false;
-    }
-
-    @Override
-    public void onConfigurationChanged(@NonNull Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        // Because configChanges includes "orientation", this method is called *after* an orientation
-        // change has already occurred. Trying to set the orientation here is too late and
-        // can cause flickering or be ignored. The lock must be established beforehand in onOptionsItemSelected.
     }
 
     @Override
     public void onStart() {
         super.onStart();
         GlobalInfo.s_globalInfo.mainFragActivity = this;
-        new UncaughtExceptionHandler(this);
         ALogNotification.init(this);
     }
 
@@ -250,6 +244,17 @@ public class DevToolActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         ALogNotification.updateNotification(this, "AllDevTool");
+        if (m_testHarness != null) {
+            m_testHarness.register();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (m_testHarness != null) {
+            m_testHarness.unregister();
+        }
     }
 
     @Override
@@ -272,26 +277,12 @@ public class DevToolActivity extends AppCompatActivity {
      * Use html web viewer in AlertDialog.
      */
     private void showAbout() {
-        @SuppressLint("DiscouragedApi")
-        int resId = getResources().getIdentifier("compileSdkVersion", "string", getPackageName());
-        String compileSdk = (resId > 0) ? getResources().getString(resId) : "";
-        resId = getResources().getIdentifier("buildToolsVersion", "string", getPackageName());
-        String buildToolsVersion = (resId > 0) ? getResources().getString(resId) : "";
+        String privacyHtml = String.format("<a href=\"%s\">Privacy Policy</a>",
+                getString(R.string.privacy_policy_url));
         String htmlStr = String.format(Utils.LoadData(this, "about.html"),
-                getPackageInfo().versionName, "", compileSdk, buildToolsVersion);
+                BuildConfig.VERSION_NAME, privacyHtml,
+                getString(R.string.compileSdkVersion), getString(R.string.buildToolsVersion));
         Ui.showWebMessage(this, Ui.HTML_CENTER_BOX, htmlStr);
         SendAnalytics.event(getLocalClassName(),  "dialog", "about");
-    }
-
-    /**
-     * @return PackageInfo
-     */
-    @NonNull
-    private PackageInfo getPackageInfo() {
-        try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0);
-        } catch (NameNotFoundException e) {
-            return new PackageInfo();
-        }
     }
 }

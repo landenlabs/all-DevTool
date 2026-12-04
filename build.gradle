@@ -11,10 +11,12 @@ buildscript {
     dependencies {
         // https://developer.android.com/studio/releases/gradle-plugin?buildsystem=ndk-build#updating-gradle
         // https://mvnrepository.com/artifact/com.android.tools.build/gradle?repo=google
-        classpath 'com.android.tools.build:gradle:9.3.1'
+        classpath 'com.android.tools.build:gradle:9.5.3'
 
         // Firebase
-        classpath 'com.google.gms:google-services:4.5.0'
+        classpath 'com.google.gms:google-services:4.6.0'
+        // https://firebase.google.com/docs/crashlytics/get-started?platform=android
+        classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
     }
 }
 
@@ -22,11 +24,12 @@ buildscript {
 // https://github.com/autonomousapps/dependency-analysis-android-gradle-plugin
 // ./gradlew buildHealth
 plugins {
-    id("com.autonomousapps.dependency-analysis") version "3.18.0"
+    id("com.autonomousapps.dependency-analysis") version "3.21.0"
 }
 
 ext {
-    apiSDK = 36
+    compileSDK = 37     // androidplot 1.6 requires compileSdk 37+
+    apiSDK = 36         // targetSdk
     minSDK = 26
 
     okHttpVersion = "4.12.0"

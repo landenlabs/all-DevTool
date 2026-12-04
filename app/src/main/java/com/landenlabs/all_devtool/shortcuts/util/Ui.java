@@ -24,7 +24,6 @@ package com.landenlabs.all_devtool.shortcuts.util;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.MailTo;
@@ -45,6 +44,8 @@ import android.widget.Toast;
 import androidx.annotation.FloatRange;
 import androidx.fragment.app.FragmentActivity;
 
+import java.lang.ref.WeakReference;
+import java.util.function.Consumer;
 import com.landenlabs.all_devtool.R;
 
 @SuppressWarnings("Convert2Lambda")
@@ -76,16 +77,45 @@ public class Ui {
         toast.show();
     }
 
+    private static WeakReference<AlertDialog> s_lastMessageDialog;
+    private static String s_lastMessage;
+
+    /**
+     * Show dismissible message dialog. If the same message is already showing, return that
+     * dialog instead of stacking another copy on top of it.
+     */
     public static AlertDialog ShowMessage(Activity activity, String message) {
+        AlertDialog lastDialog = (s_lastMessageDialog != null) ? s_lastMessageDialog.get() : null;
+        if (lastDialog != null && lastDialog.isShowing() && message.equals(s_lastMessage)) {
+            return lastDialog;
+        }
         AlertDialog dialog = new AlertDialog.Builder(activity).setMessage(message)
                 .setPositiveButton("More", null)
-                .setNegativeButton("Close", null)
+                .setNegativeButton("Close", (dlg, which) -> dlg.dismiss())
+                .setCancelable(true)
                 .show();
         dialog.setCanceledOnTouchOutside(true);
         TextView textView = dialog.findViewById(android.R.id.message);
-        textView.setSingleLine(false);
-        textView.setTextSize(20);
+        if (textView != null) {
+            textView.setSingleLine(false);
+            textView.setTextSize(20);
+        }
+        s_lastMessageDialog = new WeakReference<>(dialog);
+        s_lastMessage = message;
         return dialog;
+    }
+
+    /**
+     * Dismiss message dialog shown by {@link #ShowMessage}.
+     * @return true if a dialog was showing.
+     */
+    public static boolean dismissMessage() {
+        AlertDialog lastDialog = (s_lastMessageDialog != null) ? s_lastMessageDialog.get() : null;
+        if (lastDialog != null && lastDialog.isShowing()) {
+            lastDialog.dismiss();
+            return true;
+        }
+        return false;
     }
 
     public static AlertDialog ShowFileDlg(Activity activity, String message) {
@@ -112,114 +142,7 @@ public class Ui {
         return intent;
     }
 
-    /***
-     * Display html message in webView in a dialog.
-     */
-    public static void showWebMessage(final Context context, String... htmlStr) {
 
-        String fullHtmlStr = htmlStr[0];
-        if (htmlStr.length > 1) {
-            String fmt = htmlStr[0];
-            String arg = htmlStr[1];
-            fullHtmlStr = String.format(fmt, arg);
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle("");
-
-        WebView webView = new WebView(context);
-        webView.setBackgroundColor(Color.TRANSPARENT);
-        webView.setBackgroundResource(R.drawable.about_bg);
-        webView.getSettings().setBuiltInZoomControls(true);
-
-
-        // String htmlStr = String.format(LoadData("about.html"), getPackageInfo().versionName,
-        //         Doc.CRYPTO_MODE);
-        // webView.loadData(fullHtmlStr, "text/html; charset=utf-8", "utf-8");
-        webView.loadDataWithBaseURL("file:///android_asset/", fullHtmlStr , "text/html", "utf-8", null);
-
-        webView.setMinimumHeight(128 * 2);
-
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                if (url.startsWith("mailto:")) {
-                    MailTo mt = MailTo.parse(url);
-                    Intent emailIntent = newEmailIntent(context, mt.getTo(), mt.getSubject(), mt.getBody(), mt.getCc());
-                    context.startActivity(emailIntent);
-                    view.reload();
-                    return true;
-                } else {
-                    // Open link in external browser.
-                    Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                    context.startActivity(webIntent);
-                }
-                return true;
-            }
-        });
-
-        builder.setView(webView);
-        builder.setNegativeButton("Close", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int id) {
-                dialog.dismiss();
-            }
-        });
-        builder.show();
-    }
-
-    /***
-     * Display image in webView dialog.
-     *
-     * @param imagePath  "file:///android_asset/world_timezone_map.png"
-     */
-    public static void showWebImage(final Context context, String imagePath) {
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle("");
-
-        WebView webView = new WebView(context);
-        webView.setBackgroundColor(Color.TRANSPARENT);
-        webView.setBackgroundResource(R.drawable.about_bg);
-        webView.getSettings().setBuiltInZoomControls(true);
-
-
-        // String htmlStr = String.format(LoadData("about.html"), getPackageInfo().versionName,
-        //         Doc.CRYPTO_MODE);
-        webView.loadUrl(imagePath);
-        webView.setMinimumHeight(128 * 2);
-
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                if (url.startsWith("mailto:")) {
-                    MailTo mt = MailTo.parse(url);
-                    Intent emailIntent = newEmailIntent(context, mt.getTo(), mt.getSubject(), mt.getBody(), mt.getCc());
-                    context.startActivity(emailIntent);
-                    view.reload();
-                    return true;
-                } else {
-                    // Open link in external browser.
-                    Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                    context.startActivity(webIntent);
-                }
-                return true;
-            }
-
-            @Override
-            public void onLoadResource(WebView view, String url) {
-                super.onLoadResource(view, url);
-            }
-        });
-
-        builder.setView(webView);
-        builder.setNegativeButton("Close", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int id) {
-                dialog.dismiss();
-            }
-        });
-        builder.show();
-    }
 
     /**
      * Dump info about view and its children into StringBuffer returned.
@@ -274,6 +197,52 @@ public class Ui {
         return sb;
     }
 
+
+    /***
+     * Display html message in webView in a dialog.
+     * @param htmlStr html, or format string and argument.
+     */
+    public static void showWebMessage(final Context context, String... htmlStr) {
+        String fullHtmlStr = (htmlStr.length > 1) ? String.format(htmlStr[0], htmlStr[1]) : htmlStr[0];
+        showWebDialog(context, webView -> webView.loadDataWithBaseURL(
+                "file:///android_asset/", fullHtmlStr, "text/html", "utf-8", null));
+    }
+
+    /***
+     * Display image (url) in webView in a dialog.
+     */
+    public static void showWebImage(final Context context, String imagePath) {
+        showWebDialog(context, webView -> webView.loadUrl(imagePath));
+    }
+
+    /**
+     * Show zoomable WebView dialog. Links open in external browser, mailto: links open email app.
+     */
+    private static void showWebDialog(final Context context, Consumer<WebView> loader) {
+        WebView webView = new WebView(context);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.setBackgroundResource(R.drawable.about_bg);
+        webView.getSettings().setBuiltInZoomControls(true);
+        webView.setMinimumHeight(128 * 2);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url.startsWith("mailto:")) {
+                    MailTo mt = MailTo.parse(url);
+                    context.startActivity(newEmailIntent(context, mt.getTo(), mt.getSubject(), mt.getBody(), mt.getCc()));
+                } else {
+                    context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                }
+                return true;
+            }
+        });
+        loader.accept(webView);
+
+        new AlertDialog.Builder(context)
+                .setView(webView)
+                .setNegativeButton("Close", (dialog, id) -> dialog.dismiss())
+                .show();
+    }
 
     /**
      * Blends to colors according to target percent1.

@@ -29,4 +29,10 @@
     <color name="alphaPink">#80ff8080</color>
     <color name="alphaBlack">#8000</color>
     <color name="rounded_btn_background_pressed">#ff2c6834</color> <!-- #ff3C4C56 -->
+    <!-- Main page tabs / wide side rail -->
+    <color name="tabText">#b0b0b0</color>
+    <color name="tabTextSelected">#ffffff</color>
+    <color name="tabIndicator">#26a69a</color>
+    <color name="tabRailActivated">#222</color>
+    <color name="tabRailPressed">#333</color>
 </resources>

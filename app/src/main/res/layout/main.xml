@@ -20,9 +20,8 @@
   ~ @see https://LanDenLabs.com/
   -->
 
-<!--
-    android:fitsSystemWindows="true"
--->
+<!-- Pager fills the whole window (Screen page draws under the system bars),
+     tab bar overlays it. TabPagerAdapter pads the other pages to clear the bars. -->
 <FrameLayout
     android:id="@+id/main_layout"
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -31,17 +30,16 @@
     android:layout_height="match_parent"
     android:tag="main">
 
-    <!-- Under tab bar -->
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- over pager -->
     <com.google.android.material.tabs.TabLayout
-        android:background="#000"
         android:id="@+id/tabs"
+        style="@style/MainTabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="top"
         app:tabMode="scrollable" />
 </FrameLayout>

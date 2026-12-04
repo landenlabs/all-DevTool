@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<!--
+  ~ Copyright (c) 2026 Dennis Lang (LanDen Labs)
+  ~
+  ~ Privacy policy for the Android app "All DevTool" (com.landenlabs.all_devtool).
+  ~ Published with GitHub Pages from the /docs folder:
+  ~     https://landenlabs.github.io/all_DevTool/privacy_policy.html
+  ~ Linked from the app About dialog (string privacy_policy_url).
+  -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>All DevTool - Privacy Policy</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body {
+            font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.55;
+            max-width: 46rem;
+            margin: 0 auto;
+            padding: 1.5rem 1.25rem 3rem;
+        }
+        h1 { font-size: 1.7rem; margin-bottom: 0.2rem; }
+        h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 1px solid #8884; padding-bottom: 0.2rem; }
+        .updated { color: #888; margin-top: 0; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+        th, td { border: 1px solid #8886; padding: 0.4rem 0.55rem; text-align: left; vertical-align: top; }
+        th { background: #8882; }
+        code { font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+<h1>All DevTool - Privacy Policy</h1>
+<p class="updated">Last updated: December 4, 2026</p>
+
+<p>
+    This privacy policy describes how the Android app <b>All DevTool</b>
+    (package <code>com.landenlabs.all_devtool</code>, also shown as "DevTool"),
+    published by LanDen Labs (Dennis Lang), handles information.
+    All DevTool is a developer utility that displays information about your device,
+    such as build properties, installed packages, storage, network, sensors, screen and themes.
+</p>
+
+<p>
+    <b>Summary:</b> the device information the app displays stays on your device.
+    The app does not have user accounts, does not sell data, and does not show ads.
+    It uses Google Firebase to collect anonymous usage statistics and crash reports
+    so the developer can fix problems and improve the app.
+</p>
+
+<h2>1. Information collected automatically</h2>
+
+<p>The app uses the following Google Firebase services:</p>
+
+<table>
+    <tr><th>Service</th><th>What is collected</th><th>Why</th></tr>
+    <tr>
+        <td>Firebase Analytics</td>
+        <td>
+            Which pages (tabs) and dialogs of the app are opened, app version,
+            device model, Android version, language, approximate country (derived from IP address),
+            and a random app-instance identifier.
+        </td>
+        <td>Understand which features are used, to guide improvements.</td>
+    </tr>
+    <tr>
+        <td>Firebase Crashlytics</td>
+        <td>
+            Crash and error reports: stack trace, app version, device model, Android version,
+            device state at the time of the crash (for example free memory and orientation),
+            the recent pages you visited in the app, and a random installation identifier.
+        </td>
+        <td>Find and fix crashes.</td>
+    </tr>
+</table>
+
+<p>
+    The app does <b>not</b> collect the Android advertising ID and does not use data for advertising.
+    This information is not used to identify you and is not combined with other data
+    about you. Google processes it on behalf of the developer, as described in
+    <a href="https://firebase.google.com/support/privacy">Firebase Privacy and Security</a>
+    and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.
+    Firebase keeps Analytics data for up to 14 months and Crashlytics crash reports for 90 days.
+</p>
+
+<h2>2. Device information displayed by the app</h2>
+
+<p>
+    Showing device information is the purpose of the app. The pages listed below read
+    information from your device <b>only to show it to you on screen</b>.
+    This information is not stored by the developer and is not sent to the developer or to Firebase.
+</p>
+
+<table>
+    <tr><th>Permission / data</th><th>Used by</th><th>Purpose</th></tr>
+    <tr>
+        <td>Installed applications list (<code>QUERY_ALL_PACKAGES</code>)</td>
+        <td>Packages page</td>
+        <td>List installed apps with their version, size, permissions, and cache use.
+            The app can also open the system uninstall screen for an app you choose (<code>REQUEST_DELETE_PACKAGES</code>).</td>
+    </tr>
+    <tr>
+        <td>Location (<code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code>)</td>
+        <td>GPS and Network pages</td>
+        <td>Show GPS satellites, position and accuracy, and the name of the Wi-Fi network you are connected to.
+            Location is used only while the page is open. The app never uses location in the background.</td>
+    </tr>
+    <tr>
+        <td>Phone state (<code>READ_PHONE_STATE</code>)</td>
+        <td>Build and Network pages</td>
+        <td>Show the device serial number (where Android allows it) and the cellular network type and operator.</td>
+    </tr>
+    <tr>
+        <td>Accounts (<code>GET_ACCOUNTS</code>)</td>
+        <td>System page</td>
+        <td>Show the number and type of accounts on the device.</td>
+    </tr>
+    <tr>
+        <td>Microphone (<code>RECORD_AUDIO</code>)</td>
+        <td>Sensor page, audio graph</td>
+        <td>Measure the sound level to draw a live graph. Audio is never recorded, saved, or sent.</td>
+    </tr>
+    <tr>
+        <td>Camera (<code>CAMERA</code>)</td>
+        <td>Light page</td>
+        <td>Turn the camera flash on and off as a flashlight. No pictures or video are taken.</td>
+    </tr>
+    <tr>
+        <td>Network and Wi-Fi state, processes, sensors, battery, screen, notifications</td>
+        <td>Network, Console, Proc, Sensor, System, Screen, Clock pages</td>
+        <td>Show live device status. Notifications show a short app status message and any alarm you set on the Clock page.</td>
+    </tr>
+</table>
+
+<p>
+    Android asks for your permission before the app can use location, phone state, microphone,
+    or camera. You can refuse or later revoke any permission in Android Settings. Only the page
+    that needs it stops working; the rest of the app keeps working.
+</p>
+
+<h2>3. Information sent to other services when you use certain pages</h2>
+
+<ul>
+    <li>
+        <b>GPS page - street address:</b> to show the address of your current position,
+        the app uses the Android Geocoder service, which sends the coordinates to Google.
+        See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.
+    </li>
+    <li>
+        <b>Netstat page (Android 9 and older only) - connection locations:</b> to show the country and
+        city of the remote internet addresses your device is connected to, the app sends those remote
+        IP addresses to <a href="https://ipapi.co/privacy/">ipapi.co</a>.
+        No other information is sent.
+    </li>
+    <li>
+        <b>Sharing:</b> when <i>you</i> choose Share, the app creates a screenshot or text (CSV) copy of the
+        current page and passes it to the app you choose (for example email). What happens next is
+        governed by that app. Nothing is shared unless you start it.
+    </li>
+    <li>
+        <b>Links:</b> links in the About dialog open in your web browser or email app.
+    </li>
+</ul>
+
+<h2>4. Information stored on your device</h2>
+<p>
+    The app saves a small amount of data on your device, such as the list of packages you uninstalled
+    from within the app. If the app crashes, it also saves the most recent crash report so it can show
+    it to you the next time it starts, with an option for <i>you</i> to email it. This data stays on your device and is removed when you
+    clear the app data or uninstall the app. Android's backup service may include these settings
+    in your personal device backup.
+</p>
+
+<h2>5. Children</h2>
+<p>
+    All DevTool is a technical tool for developers and is not directed at children under 13.
+    It does not knowingly collect personal information from children.
+</p>
+
+<h2>6. Security</h2>
+<p>
+    Analytics and crash data is sent to Firebase over encrypted (HTTPS) connections.
+</p>
+
+<h2>7. Your choices</h2>
+<ul>
+    <li>Revoke individual permissions at any time in Android Settings &gt; Apps &gt; All DevTool &gt; Permissions.</li>
+    <li>Uninstall the app to stop all data collection.</li>
+    <li>To ask about, or request deletion of, analytics or crash data related to your installation,
+        contact the developer (below). Because the data is anonymous, please include the approximate date
+        and your device model.</li>
+</ul>
+
+<h2>8. Changes to this policy</h2>
+<p>
+    If this policy changes, the updated version will be published at this address with a new
+    "Last updated" date.
+</p>
+
+<h2>9. Contact</h2>
+<p>
+    LanDen Labs - Dennis Lang<br>
+    Email: <a href="mailto:landenlabs@gmail.com">landenlabs@gmail.com</a><br>
+    Web: <a href="https://landenlabs.com/">https://landenlabs.com/</a><br>
+    Source: <a href="https://github.com/landenlabs/all_DevTool">https://github.com/landenlabs/all_DevTool</a>
+</p>
+
+</body>
+</html>

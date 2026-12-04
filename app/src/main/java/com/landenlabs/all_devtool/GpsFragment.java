@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED;
 import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 
@@ -31,7 +32,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.GnssStatus;
@@ -201,14 +201,11 @@ public class GpsFragment extends DevFragment implements
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
     @Override
     public void onSelected() {
@@ -279,25 +276,24 @@ public class GpsFragment extends DevFragment implements
         );
 
         m_gpsTv = Ui.viewById(rootView, R.id.gps);
+        // Request settings are also used for LocationManager when Play services are unavailable.
+        m_locationRequest = new LocationRequest();
+        m_locationRequest.setNumUpdates(1);
+        m_locationRequest.setInterval(GPS_INTERVAL);
+        m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
+        m_locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
+
         if (isGooglePlayServicesAvailable()) {
-            // google_app_id
             m_googleApiClient = new GoogleApiClient.Builder(this.requireActivity())
                     .addApi(LocationServices.API)
                     .addConnectionCallbacks(this)
                     .addOnConnectionFailedListener(this)
                     .build();
-
-            m_locationRequest = new LocationRequest();
-            m_locationRequest.setNumUpdates(1);
-            m_locationRequest.setInterval(GPS_INTERVAL);
-            m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
             // Priority needs to match permissions.
             //  Use LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY with
             // <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
             //  Use LocationRequest.PRIORITY_HIGH_ACCURACY with
             // <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-            // m_locationRequest.setPriority(LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY);
-            m_locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
 
             m_gpsTv.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -348,6 +344,7 @@ public class GpsFragment extends DevFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        showPlayServicesWarningOnce();
         startLocationUpdates();
 
         ContextCompat.registerReceiver(requireContext(),
@@ -365,7 +362,7 @@ public class GpsFragment extends DevFragment implements
     @Override
     public void onStart() {
         super.onStart();
-        if (isGooglePlayServicesAvailable()) {
+        if (m_googleApiClient != null) {
             m_googleApiClient.connect();
         }
     }
@@ -374,7 +371,7 @@ public class GpsFragment extends DevFragment implements
     public void onStop() {
         super.onStop();
         Log.d(TAG, "disconnect");
-        if (isGooglePlayServicesAvailable()) {
+        if (m_googleApiClient != null) {
             m_googleApiClient.disconnect();
         }
     }
@@ -613,7 +610,9 @@ public class GpsFragment extends DevFragment implements
         checkPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
         if (ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) {
-            if (m_gpsCb.isChecked() && m_locationRequest.getPriority() == LocationRequest.PRIORITY_HIGH_ACCURACY) {
+            boolean useLocationMgr = m_googleApiClient == null    // No Play services, no fused provider
+                    || (m_gpsCb.isChecked() && m_locationRequest.getPriority() == LocationRequest.PRIORITY_HIGH_ACCURACY);
+            if (useLocationMgr) {
                 try {
                     m_locMgr.requestLocationUpdates(LocationManager.GPS_PROVIDER,
                             m_locationRequest.getFastestInterval(), m_locationRequest.getSmallestDisplacement(), this);
@@ -750,21 +749,18 @@ public class GpsFragment extends DevFragment implements
             // Toast.makeText(requireContext(), "start GPS ignore, missing permissions", Toast.LENGTH_LONG).show();
         }
 
-        //noinspection ConstantConditions,ConstantIfStatement
-        if (true) {
-            FusedLocationProviderClient fusedLocationProviderClient =
-                    LocationServices.getFusedLocationProviderClient(requireActivity());
-            fusedLocationProviderClient.getLastLocation()
-                    .addOnSuccessListener(requireActivity(), new OnSuccessListener<Location>() {
-                        @Override
-                        public void onSuccess(Location location) {
-                            // Got last known location. In some rare situations this can be null.
-                            if (location != null) {
-                                showGPS(location);
-                            }
+        FusedLocationProviderClient fusedLocationProviderClient =
+                LocationServices.getFusedLocationProviderClient(requireActivity());
+        fusedLocationProviderClient.getLastLocation()
+                .addOnSuccessListener(requireActivity(), new OnSuccessListener<Location>() {
+                    @Override
+                    public void onSuccess(Location location) {
+                        // Got last known location. In some rare situations this can be null.
+                        if (location != null) {
+                            showGPS(location);
                         }
-                    });
-        }
+                    }
+                });
     }
 
     protected void stopLocationUpdates() {
@@ -773,19 +769,34 @@ public class GpsFragment extends DevFragment implements
         }
     }
 
-    private boolean isGooglePlayServicesAvailable() {
-        // int status = GooglePlayServicesUtil.isGooglePlayServicesAvailable(requireActivity());
-        int status = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(requireContext());
+    private static final int PLAY_STATUS_UNKNOWN = -1;
+    private int m_playServicesStatus = PLAY_STATUS_UNKNOWN;
+    private boolean m_playServicesWarned = false;
 
-        if (ConnectionResult.SUCCESS == status) {
-            addMsgToDetailRow(s_colorMsg, "GooglePlay Available");
-            return true;
-        } else {
-            // String errMsg = GooglePlayServicesUtil.getErrorString(status);
-            String errMsg = GoogleApiAvailability.getInstance().getErrorString(status);
-            Ui.ShowMessage(this.requireActivity(), errMsg);
-            addMsgToDetailRow(s_colorMsg, "GooglePlay Unavailable");
-            return false;
+    /**
+     * Check Google Play services once per page. When unavailable (ex: emulator without Google APIs)
+     * report it in the detail list, see showPlayServicesWarningOnce() for the dialog.
+     */
+    private boolean isGooglePlayServicesAvailable() {
+        if (m_playServicesStatus == PLAY_STATUS_UNKNOWN) {
+            m_playServicesStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(requireContext());
+            addMsgToDetailRow(s_colorMsg, (m_playServicesStatus == ConnectionResult.SUCCESS)
+                    ? "GooglePlay Available" : getPlayServicesError());
+        }
+        return m_playServicesStatus == ConnectionResult.SUCCESS;
+    }
+
+    private String getPlayServicesError() {
+        return "Google Play services unavailable ("
+                + GoogleApiAvailability.getInstance().getErrorString(m_playServicesStatus)
+                + ")\nUsing Android LocationManager, fused provider disabled.";
+    }
+
+    /** Called when GPS page is visible, warn once (not for neighbor pages created by the pager). */
+    private void showPlayServicesWarningOnce() {
+        if (!m_playServicesWarned && !isGooglePlayServicesAvailable()) {
+            m_playServicesWarned = true;
+            Ui.ShowMessage(requireActivity(), getPlayServicesError());
         }
     }
 
@@ -969,16 +980,6 @@ public class GpsFragment extends DevFragment implements
     /**
      * Format time interval
      */
-    /*
-    private static String formatInterval(final long elapsedMillis) {
-        final long day = TimeUnit.MICROSECONDS.toHours(elapsedMillis) / 24;
-        final long hr = TimeUnit.MILLISECONDS.toHours(elapsedMillis) % 24;
-        final long min = TimeUnit.MILLISECONDS.toMinutes(elapsedMillis) % 60;
-        final long sec = TimeUnit.MILLISECONDS.toSeconds(elapsedMillis) % 60;
-        final long ms = TimeUnit.MILLISECONDS.toMillis(elapsedMillis) % 1000;
-        return String.format("%s %02d:%02d:%02d.%03d", (day == 0 ? "" : String.valueOf(day)), hr, min, sec, ms);
-    }
-    */
 
     // ============================================================================================
     // Expanded List Adapter
@@ -1082,16 +1083,6 @@ public class GpsFragment extends DevFragment implements
             textView.setText(msg);
             textView.setTextColor(gpsInfoChild.m_color);
 
-/*
-            CheckBox cb = m_colorsCb.get(gpsInfoChild.m_color);
-
-            if (cb != null && !cb.isChecked()) {
-                ViewGroup.LayoutParams lp = expandView.getLayoutParams();
-                lp.height = 0;
-                expandView.setLayoutParams(lp);
-                expandView.setVisibility(View.GONE);
-            }
-*/
             return expandView;
         }
 

@@ -26,7 +26,6 @@ import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.icu.text.TimeZoneNames;
 import android.media.MediaPlayer;
 import android.media.Ringtone;
@@ -59,10 +58,8 @@ import com.landenlabs.all_devtool.shortcuts.util.Utils;
 import org.joda.time.DateTimeZone;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
@@ -146,17 +143,7 @@ public class ClockFragment extends DevFragment implements View.OnClickListener  
         return s_name;
     }
 
-    @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        List<Bitmap> bitmapList = new ArrayList<>();
-        bitmapList.add(Utils.grabScreen(requireActivity()));
-        return bitmapList;
-    }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return null;
-    }
 
     @Override
     public void onSelected() {

@@ -46,7 +46,7 @@ public class SearchList {
                 String text;
                 if (!TextUtils.isEmpty(buildInfo.m_valueStr)) {
                     text = buildInfo.m_fieldStr + buildInfo.m_valueStr;
-                    if (text.matches(filter) || Utils.containsIgnoreCase(text, filter)) {
+                    if (Utils.matchesFilter(text, filter)) {
                         if (matchCnt++ == 0) {
                             groupIdx = groupPosition;
                             childIdx = childPosition;
@@ -58,7 +58,7 @@ public class SearchList {
                     for (Map.Entry<String, String> entry : buildInfo.valueListStr().entrySet()) {
                         text = entry.getKey() + entry.getValue();
 
-                        if (text.matches(filter) || Utils.containsIgnoreCase(text, filter)) {
+                        if (Utils.matchesFilter(text, filter)) {
                             if (matchCnt++ == 0) {
                                 groupIdx = groupPosition;
                                 childIdx = childPosition;

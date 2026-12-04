@@ -26,7 +26,6 @@ import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.hardware.Camera;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
@@ -44,7 +43,6 @@ import androidx.annotation.NonNull;
 
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 
-import java.util.List;
 
 /**
  * Light page
@@ -89,15 +87,7 @@ public class LightFragment extends DevFragment
         return s_name;
     }
 
-    @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return null;
-    }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return null;
-    }
 
     // ============================================================================================
     // Fragment methods

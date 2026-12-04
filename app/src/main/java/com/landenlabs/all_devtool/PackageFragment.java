@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP;
 import static com.landenlabs.all_devtool.R.id.appName;
 import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
@@ -51,7 +52,6 @@ import android.content.pm.Signature;
 import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
@@ -159,7 +159,7 @@ public class PackageFragment extends DevFragment
     View m_rootView;
     SubMenu m_menu;
 
-    int m_sortBy = R.id.package_sort_by_size;
+    int m_sortBy = R.id.package_sort_by_appname;  // matches spinner default (App Name)
     // SHOW_XXXX must match array order of menu string pkg_load_array and package_menu.xml
     final int SHOW_USER = 0;
     final int SHOW_SYS = 1;
@@ -173,7 +173,7 @@ public class PackageFragment extends DevFragment
     public static final String s_name = "Packages";
     // private static final int MB = 1 << 20;
     private static int s_rowColor1 = 0;
-    private static int s_rowColor2 = 0x80d0ffe0;
+    private static int s_rowColor2 = Utils.ROW_COLOR_ALT;
     private static final SimpleDateFormat s_timeFormat = new SimpleDateFormat("MM/dd/yyyy  HH:mm");
     private final Set<String> m_storageDirs = new HashSet<>();
 
@@ -218,7 +218,12 @@ public class PackageFragment extends DevFragment
                                         if (pkgItem1 == null || pkgItem2 == null) {
                                             return pkgItem1 == null ? -1 : 1;
                                         }
-                                        return pkgItem1.m_appName.compareToIgnoreCase(pkgItem2.m_appName);
+                                        // Case insensitive, tolerate null names, tie-break on package name.
+                                        String name1 = pkgItem1.m_appName == null ? "" : pkgItem1.m_appName.trim();
+                                        String name2 = pkgItem2.m_appName == null ? "" : pkgItem2.m_appName.trim();
+                                        int result = name1.compareToIgnoreCase(name2);
+                                        return result != 0 ? result
+                                                : pkgItem1.m_packInfo.packageName.compareToIgnoreCase(pkgItem2.m_packInfo.packageName);
                                     }
                                 });
                             } else if (m_sortBy == R.id.package_sort_by_pkgname) {
@@ -405,14 +410,11 @@ public class PackageFragment extends DevFragment
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
     FileBrowseDialog m_fileOpenDialog;
     void fireIntentOn(String field, String value, int grpPos) {
@@ -421,24 +423,6 @@ public class PackageFragment extends DevFragment
             if (!root.exists())
                 root = new File(value);
             if (root.exists()) {
-                /*
-                Uri uri = Uri.fromFile(root);
-                Intent intent = new Intent();
-                intent.setAction(android.content.Intent.ACTION_VIEW);
-                // intent.setAction(android.content.Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_BROWSABLE);
-                // intent.setDataAndType(uri, "file/*");
-                // intent.setDataAndType(uri, "directory/*");
-                // intent.setClassName("com.android.browser", "com.android.browser.BrowserActivity");
-                intent.setData(uri);
-                // startActivityForResult(intent, 1);
-                startActivity(intent);
-
-                // intent.setAction(android.content.Intent.ACTION_GET_CONTENT);
-                // intent.setDataAndType(uri, "*");
-                // startActivity(Intent.createChooser(intent, "Open folder"));
-
-                */
                 m_fileOpenDialog = new FileBrowseDialog(this.getActivity(), "Browse",
                         getWindow().getDecorView().getHeight(),null);
 
@@ -525,22 +509,6 @@ public class PackageFragment extends DevFragment
                             }
                         });
                     }
-                    /*
-                    ShowMessage(field.getText() + "\n" + value.getText()).setOnShowListener(new DialogInterface.OnShowListener() {
-                        @Override
-                        public void onShow(DialogInterface dialog) {
-                            Button btn = ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE);
-                            if (btn != null) {
-                                btn.setOnClickListener(new View.OnClickListener() {
-                                    @Override
-                                    public void onClick(View v) {
-                                        fireIntentOn(field.getText().toString(), value.getText().toString(), grpPos);
-                                    }
-                                });
-                            }
-                        }
-                    });
-                    */
 
                 }
                 return false;
@@ -693,9 +661,14 @@ public class PackageFragment extends DevFragment
         } else if (id == 0) {
         } else {
             item.setChecked(true);
-            //noinspection SuspiciousMethodCalls
-            pos = Arrays.asList(getResources().getStringArray(R.array.pkg_sort_array)).indexOf(item.getTitle());
-            m_sortSpinner.setSelection(pos);
+            if (id == R.id.package_sort_by_appname) pos = 0;
+            else if (id == R.id.package_sort_by_pkgname) pos = 1;
+            else if (id == R.id.package_sort_by_size) pos = 2;
+            else if (id == R.id.package_sort_by_update_date) pos = 3;
+            else if (id == R.id.package_sort_by_install_date) pos = 4;
+            else pos = -1;
+            if (pos >= 0)
+                m_sortSpinner.setSelection(pos);
             this.m_sortBy = id;
             Message msgObj = m_handler.obtainMessage(MSG_SORT_LIST);
             m_handler.sendMessage(msgObj);
@@ -851,7 +824,7 @@ public class PackageFragment extends DevFragment
                     break;
             }
 
-            if (id != -1) {
+            if (menuId != -1) {
                 m_menu.findItem(menuId).setChecked(true);
                 m_sortBy = menuId;
                 Message msgObj = m_handler.obtainMessage(MSG_SORT_LIST);
@@ -1034,17 +1007,6 @@ public class PackageFragment extends DevFragment
 
         m_title.setHint("");
 
-        /* Debug -
-        if (m_listView != null && m_listView.getCount() > 0) {
-            m_listView.post(new Runnable() {
-                @Override
-                public void run() {
-                    String dumpStr = Ui.dumpViews(m_listView, 0).toString();
-                    LLOG.d(dumpStr);
-                }
-            });
-        }
-        */
     }
 
     /**
@@ -1416,34 +1378,10 @@ public class PackageFragment extends DevFragment
                 }
             }
 
-            if (false) {
-                // TODO - look into this method, see loadCachedPackages
-                int flags = PackageManager.GET_PROVIDERS;
-                List<PackageInfo> packList = pm.getPreferredPackages(flags);
-                if (packList != null) {
-                    for (int pkgIdx = 0; pkgIdx < packList.size(); pkgIdx++) {
-                        PackageInfo packInfo = packList.get(pkgIdx);
-
-                        // if (((packInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0) == showSys) {
-                        addPackageInfo(packInfo);
-                        // }
-                    }
-                }
-            }
         }
 
         // getPreferredAppInfo();
 
-        /*
-        List<ProviderInfo> providerList = getPackageMgr().queryContentProviders(null, 0, 0);
-        if (providerList != null) {
-            for (ProviderInfo providerInfo : providerList) {
-                String name = providerInfo.name;
-                String pkg = providerInfo.packageName;
-
-            }
-        }
-        */
     }
 
     private void addWidgetInfo (String pkgname, ArrayListPairString pkgList) {
@@ -1536,66 +1474,35 @@ public class PackageFragment extends DevFragment
         final ActivityManager activityManager =  getServiceSafe(Context.ACTIVITY_SERVICE);
         // final List<ActivityManager.AppTask> tasks = activityManager.getAppTasks();
 
-        if (false) {
-            final List<ActivityManager.RunningTaskInfo> runninngTasks = activityManager.getRunningTasks(Integer.MAX_VALUE);
-            for (int i = 0; i < runninngTasks.size(); i++) {
-                boolean isRunning = true;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    // isRunning = runninngTasks.get(i).isRunning;
-                }
-                if (isRunning) {
-                    ComponentName activity = runninngTasks.get(i).baseActivity;
-                    if (activity != null) {
-                        String pkgName = activity.getPackageName();
-                        runningPkg.put(pkgName, activity);
-                    }
-                }
+
+
+        PackageManager packageManager = requireActivity().getPackageManager();
+
+        Intent launchIntent = new Intent("android.intent.action.MAIN", null);
+        launchIntent.addCategory("android.intent.category.LAUNCHER");
+        List<ResolveInfo> infoList = packageManager.queryIntentActivities(launchIntent, 0);
+
+        for (ResolveInfo info : infoList) {
+            ApplicationInfo appInfo = info.activityInfo.applicationInfo;
+            boolean isDup = runningPkg.containsKey(appInfo.packageName);
+
+            if (!isStopped(appInfo) && !isSystem(appInfo) && !isDup) {
+                runningPkg.put(appInfo.packageName, info.activityInfo);
             }
         }
 
-        if (false) {
-            final List<ActivityManager.RunningAppProcessInfo> runninngProc = activityManager.getRunningAppProcesses();
-            for (ActivityManager.RunningAppProcessInfo appProcInfo : runninngProc) {
-                // Get the info we need for comparison.
-                ComponentName componentInfo = appProcInfo.importanceReasonComponent;
-                if (componentInfo != null) {
-                    String pkgName = componentInfo.getPackageName();
-                    runningPkg.put(pkgName, componentInfo);
-                } else if (appProcInfo.pkgList != null && appProcInfo.pkgList.length > 0) {
-                    runningPkg.put(appProcInfo.pkgList[0], componentInfo);
-                }
-            }
-        }
+        if (!packageManager.hasSystemFeature("android.hardware.touchscreen")
+                && Build.VERSION.SDK_INT >= 21) {
 
-        if (true) {
-            PackageManager packageManager = requireActivity().getPackageManager();
+            Intent leanbackIntent = new Intent("android.intent.action.MAIN", null);
+            leanbackIntent.addCategory("android.intent.category.LEANBACK_LAUNCHER");
 
-            Intent launchIntent = new Intent("android.intent.action.MAIN", null);
-            launchIntent.addCategory("android.intent.category.LAUNCHER");
-            List<ResolveInfo> infoList = packageManager.queryIntentActivities(launchIntent, 0);
-
-            for (ResolveInfo info : infoList) {
+            for (ResolveInfo info : packageManager.queryIntentActivities(leanbackIntent, 0)) {
                 ApplicationInfo appInfo = info.activityInfo.applicationInfo;
                 boolean isDup = runningPkg.containsKey(appInfo.packageName);
 
                 if (!isStopped(appInfo) && !isSystem(appInfo) && !isDup) {
                     runningPkg.put(appInfo.packageName, info.activityInfo);
-                }
-            }
-
-            if (!packageManager.hasSystemFeature("android.hardware.touchscreen")
-                    && Build.VERSION.SDK_INT >= 21) {
-
-                Intent leanbackIntent = new Intent("android.intent.action.MAIN", null);
-                leanbackIntent.addCategory("android.intent.category.LEANBACK_LAUNCHER");
-
-                for (ResolveInfo info : packageManager.queryIntentActivities(leanbackIntent, 0)) {
-                    ApplicationInfo appInfo = info.activityInfo.applicationInfo;
-                    boolean isDup = runningPkg.containsKey(appInfo.packageName);
-
-                    if (!isStopped(appInfo) && !isSystem(appInfo) && !isDup) {
-                        runningPkg.put(appInfo.packageName, info.activityInfo);
-                    }
                 }
             }
         }
@@ -1770,14 +1677,6 @@ public class PackageFragment extends DevFragment
         if (packInfo.requestedPermissions != null) {
             // addList(pkgList, "RegPermissions", Arrays.toString(packInfo.requestedPermissions).replaceAll("[a-z]*", "").replaceAll(",", "\n"));
             addList(pkgList, m_regPermissionsStr, String.format(" #%d", packInfo.requestedPermissions.length));
-            if (false) {
-                for (int pidx = 0; pidx != packInfo.requestedPermissions.length; pidx++) {
-                    String perm = packInfo.requestedPermissions[pidx].replaceAll("[a-z.]*", "");
-                    if (perm.length() > 30)
-                        perm = perm.substring(0, 30);
-                    addList(pkgList, String.format("  %2d", pidx), perm);
-                }
-            }
         }
 
         if (packInfo.permissions != null) {
@@ -1826,13 +1725,6 @@ public class PackageFragment extends DevFragment
 
         if (packInfo.providers != null) {
             addList(pkgList, m_providers, String.valueOf(packInfo.providers.length));
-            if (false) {
-                StringBuilder providers = new StringBuilder();
-                for (ProviderInfo providerInfo : packInfo.providers) {
-                    providers.append(" ").append(providerInfo.name);
-                }
-                addList(pkgList, "Providers", providers.toString());
-            }
         }
 
         addWidgetInfo(packageName, pkgList);
@@ -1913,20 +1805,6 @@ public class PackageFragment extends DevFragment
                         }
                     }
 
-                    /*
-                    Method myUserId=UserHandle.class.getDeclaredMethod("myUserId");//ignore check this when u set ur min SDK < 17
-                    int userID = (Integer) myUserId.invoke(getActivity().getPackageManager());
-
-                    getPackageMgr().getPackageSizeInfoAsUser(packInfo.packageName, userID,
-                            new android.content.pm.IPackageStatsObserver.Stub() {
-
-                                public void onGetStatsCompleted(PackageStats pStats, boolean succeeded)
-                                        throws RemoteException {
-
-                                    Log.i("fxx", "codeSize: " + pStats.codeSize);
-                                }
-                            });
-                    */
 
 
                     if (cacheDirectory != null)
@@ -1966,30 +1844,6 @@ public class PackageFragment extends DevFragment
                         }
                     }
 
-
-/*
-                    Method getPackageSizeInfo;
-                    try {
-                        getPackageSizeInfo = getPackageMgr().getClass().getMethod(
-                                "getPackageSizeInfo", String.class,
-                                Class.forName("android.content.pm.IPackageStatsObserver"));
-
-                        getPackageSizeInfo.invoke(getPackageMgr, packInfo.packageName,
-                                new IPackageStatsObserver() {
-
-                                    @Override
-                                    public void onGetStatsCompleted(
-                                            PackageStats pStats, boolean succeeded)
-                                            throws RemoteException {
-
-                                        totalSize = totalSize + pStats.cacheSize;
-                                    }
-                                }
-                        );
-                    } catch (Exception e) {
-                        continue;
-                    }
-*/
                     /* if ((packInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0) */ {
                         ArrayListPairString pkgList = new ArrayListPairString();
                         String appName = "unknown";
@@ -2081,6 +1935,7 @@ public class PackageFragment extends DevFragment
                         addWidgetInfo(packInfo.packageName, pkgList);
 
                         /* if (null != cacheDirectory) */
+
                         // if (cacheDirSize != null)
                         {
                             m_workList.add(new PackingItem(packInfo.packageName.trim(), pkgList, packInfo, cacheSize, appName));

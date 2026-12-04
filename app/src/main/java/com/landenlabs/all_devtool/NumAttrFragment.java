@@ -21,7 +21,6 @@
 
 package com.landenlabs.all_devtool;
 
-import android.annotation.TargetApi;
 import android.os.Build;
 
 /**

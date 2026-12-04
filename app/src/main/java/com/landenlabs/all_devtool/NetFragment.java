@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static android.telephony.TelephonyManager.NETWORK_TYPE_1xRTT;
 import static android.telephony.TelephonyManager.NETWORK_TYPE_CDMA;
 import static android.telephony.TelephonyManager.NETWORK_TYPE_EDGE;
@@ -47,7 +48,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.DhcpInfo;
 import android.net.LinkProperties;
@@ -91,7 +91,6 @@ import android.widget.ToggleButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.landenlabs.all_devtool.shortcuts.util.ListInfo;
@@ -136,7 +135,7 @@ public class NetFragment extends DevFragment {
 
     public static final String s_name = "Network";
     private static final int m_rowColor1 = 0;
-    private static final int m_rowColor2 = 0x80d0ffe0;
+    private static final int m_rowColor2 = Utils.ROW_COLOR_ALT;
     private static final SimpleDateFormat m_timeFormat = new SimpleDateFormat("HH:mm:ss zz");
     private static final IntentFilter INTENT_FILTER_SCAN_AVAILABLE = new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
     private WifiManager wifiMgr;
@@ -229,14 +228,11 @@ public class NetFragment extends DevFragment {
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
     @Override
     public View onCreateView(
@@ -375,7 +371,7 @@ public class NetFragment extends DevFragment {
 
                 String text = key + val;
 
-                if (text.matches(m_filter) || Utils.containsIgnoreCase(text, m_filter)) {
+                if (Utils.matchesFilter(text, m_filter)) {
                     m_listView.expandGroup(grpPos);
                 } else {
                     m_listView.collapseGroup(grpPos);
@@ -402,8 +398,14 @@ public class NetFragment extends DevFragment {
         // --------------- Connection Services -------------
         Map<String, String> cellListStr = new LinkedHashMap<>();
         try {
-            checkPermissions(Manifest.permission.ACCESS_COARSE_LOCATION
-                    , Manifest.permission.READ_PHONE_STATE);
+            // One request for all permissions this page needs, separate requests replace each other.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                checkPermissions(Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.READ_PHONE_STATE, Manifest.permission.BLUETOOTH_CONNECT);
+            } else {
+                checkPermissions(Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.READ_PHONE_STATE);
+            }
             TelephonyManager telephonyManager = getServiceSafe(Context.TELEPHONY_SERVICE);
 
             //[not allowed]  cellListStr.put("Device Id", telephonyManager.getDeviceId());
@@ -679,7 +681,11 @@ public class NetFragment extends DevFragment {
         Map<String, String> btListStr = new LinkedHashMap<>();
         try {
             BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
-            if (bluetoothAdapter != null) {
+            if (bluetoothAdapter != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.BLUETOOTH_CONNECT)
+                    != PackageManager.PERMISSION_GRANTED) {
+                btListStr.put("Permission", "Nearby devices not granted");
+            } else if (bluetoothAdapter != null) {
                 btListStr.put("Enabled", bluetoothAdapter.isEnabled() ? "yes" : "no");
                 btListStr.put("Name", bluetoothAdapter.getName());
                 btListStr.put("Address", bluetoothAdapter.getAddress());
@@ -696,25 +702,14 @@ public class NetFragment extends DevFragment {
                 }
 
                 PackageManager pm = getActivity().getPackageManager();
-                boolean isBT = pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH);
                 boolean isBLE = pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE);
                 btListStr.put("BLE", isBLE  ? "yes" : "no");
-
-                // BluetoothManager btMgr = getServiceSafe(Context.BLUETOOTH_SERVICE);
-                // BluetoothGattServer mGattServer = btMgr.openGattServer(getContext(), null);
-
-                // BluetoothLeScannerCompat scanner = BluetoothLeScannerCompat.getScanner();
-                // BluetoothConfigManager manager = BluetoothConfigManager.getInstance();
-                // BluetoothProfileManager manager = BluetoothProfileManager.getInstance();
-
-
 
             }
 
         } catch (Exception ex) {
             btListStr.put(ex.getClass().getSimpleName(), ex.getMessage());
         }
-        // btMgr.getAdapter().
         addBuild("Bluetooth", btListStr);
 
         // --------------- Telephony Services -------------
@@ -773,18 +768,6 @@ public class NetFragment extends DevFragment {
                                 wifiInfo.getFrequency() + WifiInfo.FREQUENCY_UNITS);
                     }
 
-                    /*
-                    public boolean is24GHz() {
-                    public boolean is5GHz() {
-                    public long txBad;
-                    public long txRetries;
-                    public long txSuccess;
-                    public long rxSuccess;
-                    public double txBadRate;
-                    public double txRetriesRate;
-                    public double txSuccessRate;
-                    public double rxSuccessRate;
-                    */
 
                 }
 
@@ -1047,7 +1030,7 @@ public class NetFragment extends DevFragment {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+        if (anyGranted(grantResults)) {
             updateList();
         }
     }
@@ -1119,10 +1102,8 @@ public class NetFragment extends DevFragment {
 
                 String text = key + val;
 
-                if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                        || text.matches(m_filter)
-                        || Utils.containsIgnoreCase(text, m_filter))  ) {
-                    expandView.setBackgroundColor(0x80ffff00);
+                if (Utils.matchesFilter(text, m_filter)) {
+                    expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
                 } else {
                     if ((groupPosition & 1) == 1)
                         expandView.setBackgroundColor(m_rowColor1);

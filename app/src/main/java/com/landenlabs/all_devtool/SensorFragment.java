@@ -32,7 +32,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -77,7 +76,6 @@ import com.androidplot.xy.XYPlot;
 import com.androidplot.xy.XYSeries;
 import com.landenlabs.all_devtool.shortcuts.util.SoundMeter;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
-import com.landenlabs.all_devtool.shortcuts.util.Utils;
 
 import java.text.FieldPosition;
 import java.text.Format;
@@ -107,7 +105,6 @@ public class SensorFragment extends DevFragment
     // ---- Plot
     private static final int HISTORY_SIZE = 300;            // number of points to plot in history
     private XYPlot m_plot = null;
-    private SimpleXYSeries[] m_series;
     private Redrawer m_redrawer;
 
     // ----- Sensor selector
@@ -148,10 +145,6 @@ public class SensorFragment extends DevFragment
     String m_sensorName = WIFI_STR;
 
     /*
-    final int ORIENTATION_AZ_SERIES = 0;
-    final int ORIENTATION_PITCH_SERIES = 1;
-    final int ORIENTATION_ROLL_SERIES = 2;
-    final int SINGLE_SERIES = 0;
     */
 
     static SimpleXYSeries m_seriesChg;  // Shared by all graphs.
@@ -250,17 +243,7 @@ public class SensorFragment extends DevFragment
         return s_name;
     }
 
-    @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        List<Bitmap> bitmapList = new ArrayList<>();
-        bitmapList.add(Utils.grabScreen(requireActivity()));
-        return bitmapList;
-    }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return null;
-    }
 
     @Override
     public void onSelected() {
@@ -620,15 +603,8 @@ public class SensorFragment extends DevFragment
                     m_seriesChg = createChgSeries();
                 }
 
-                //noinspection ConstantIfStatement,ConstantConditions
-                if (true) {
-                    m_plot.setRangeBoundaries(990, 1020, BoundaryMode.AUTO);
-                } else {
-                    // Lowest tornadoe 870mb,  strong high press 1030mb,  highest ever 1086mb.
-                    m_plot.setRangeBoundaries(850, 1030, FIXED);
-                    m_plot.setRangeStep(StepMode.SUBDIVIDE, 9 + 1);  // 1030 - 850 = 180 / 9 = 20
-                    //2 m_plot.setTicksPerRangeLabel(1);
-                }
+                // Fixed alternative: lowest tornado 870mb, strong high 1030mb, highest ever 1086mb.
+                m_plot.setRangeBoundaries(990, 1020, BoundaryMode.AUTO);
 
                 m_plot.setRangeLabel("Pressure mB");
                 m_plot.addSeries(m_seriesPressure,
@@ -919,19 +895,6 @@ public class SensorFragment extends DevFragment
                 }
                 m_plotValues.put(BATTERY_STR, String.format("Level=%d%% Amps=%.1f", batteryLevel, currentAmps));
             }
-            /*
-                    listStr.put("Current (now)", String.format("%.3f mA", currentNow/1e3));
-
-                    // Are we charging / charged?
-
-                    int level = batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-                    int scale = batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-                    float batteryPct = level / (float)scale;
-                    listStr.put("Percent", String.format("%.1f%%", batteryPct*100));
-
-                    int voltage = batteryStatus.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1);
-                    listStr.put("Voltage", String.format("%d mV", voltage));
-            */
 
         }
 

@@ -33,7 +33,6 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
 import android.net.DhcpInfo;
 import android.net.TrafficStats;
 import android.net.wifi.WifiInfo;
@@ -58,8 +57,6 @@ import androidx.core.content.ContextCompat;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
 
-import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.math.BigInteger;
 import java.net.InetAddress;
 import java.text.SimpleDateFormat;
@@ -111,7 +108,6 @@ public class ConsoleFragment extends DevFragment implements View.OnClickListener
     private static final int[] WIDTHS_2 = { 70, 210 };
     private static final int[] WIDTHS_3 = { 70, 100, 100, 80 };
     private static final SimpleDateFormat TIMEFORMAT = new SimpleDateFormat("HH:mm:ss.SS");
-    private static int sNextId = 100;
 
     // WSIAppConsoleSettings mConsoleSettings;
     final Map<String, List<TextView>> mMemoryViews = new HashMap<>();
@@ -147,12 +143,6 @@ public class ConsoleFragment extends DevFragment implements View.OnClickListener
         return s_name;
     }
 
-    @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        List<Bitmap> bitmapList = new ArrayList<>();
-        bitmapList.add(Utils.grabScreen(requireActivity()));
-        return bitmapList;
-    }
 
     @Override
     public List<String> getListAsCsv() {
@@ -513,51 +503,6 @@ public class ConsoleFragment extends DevFragment implements View.OnClickListener
         return 0;
     }
 
-    /**
-     * Gets total system cpu usage (not just this app)
-     *
-     * cat /proc/stat
-     *   cpu  61151 32373 58883 146271 807 8851 5433 0 0 0
-     *   cpu0 29204 16178 25474 144639 799 4623 2833 0 0 0
-     *   cpu1 14639 5341 15343 492 3 1831 1862 0 0 0
-     *   cpu2 12124 8966 11712 522 3 1345 455 0 0 0
-     *   cpu3 5182 1887 6352 615 0 1051 282 0 0 0
-     */
-    private float getCpuUsage() {
-        try {
-            RandomAccessFile reader = new RandomAccessFile("/proc/stat", "r");
-            String load = reader.readLine();
-
-            String[] toks = load.split(" ");
-
-            long idle1 = Long.parseLong(toks[5]);
-            long cpu1 = Long.parseLong(toks[2]) + Long.parseLong(toks[3]) + Long.parseLong(toks[4])
-                    + Long.parseLong(toks[6]) + Long.parseLong(toks[7]) + Long.parseLong(toks[8]);
-
-            try {
-                Thread.sleep(360);
-            } catch (Exception e) {
-                LLOG.e(e.getMessage());
-            }
-
-            reader.seek(0);
-            load = reader.readLine();
-            reader.close();
-
-            toks = load.split(" ");
-
-            long idle2 = Long.parseLong(toks[5]);
-            long cpu2 = Long.parseLong(toks[2]) + Long.parseLong(toks[3]) + Long.parseLong(toks[4])
-                    + Long.parseLong(toks[6]) + Long.parseLong(toks[7]) + Long.parseLong(toks[8]);
-
-            return (float)(cpu2 - cpu1) / ((cpu2 + idle2) - (cpu1 + idle1));
-
-        } catch (IOException ex) {
-            ex.printStackTrace();
-        }
-
-        return 0;
-    }
 
     /**
      * @return Convert dp to px, return px

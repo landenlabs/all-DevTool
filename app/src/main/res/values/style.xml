@@ -50,10 +50,19 @@
         ThemeOverlay.AppCompat.Dark
         ThemeOverlay.Material.Dark.ActionBar
     -->
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight">
+    <!-- Always dark: pages use light text colors and are designed for a dark background, also when the system is in light mode. -->
+    <style name="AppTheme" parent="Theme.AppCompat">
         <item name="android:windowActionBarOverlay">true</item>
    	</style>
 
+
+    <!-- Main page tab bar, explicit colors so labels are readable in light and dark themes -->
+    <style name="MainTabs" parent="Widget.Design.TabLayout">
+        <item name="android:background">#000</item>
+        <item name="tabTextColor">@color/tabText</item>
+        <item name="tabSelectedTextColor">@color/tabTextSelected</item>
+        <item name="tabIndicatorColor">@color/tabIndicator</item>
+    </style>
 
    <style name="ActionBarTabTextWhite" parent="@android:style/Widget.Holo.ActionBar.TabText" >
           <item name="android:textColor">@android:color/white</item>
@@ -95,36 +104,9 @@
       	<item name="android:textColor">@android:color/white</item>
     </style>
      
-    <style name="AlertDialogStyle_0" parent="@android:style/Theme.Dialog"/>
-    <style name="AlertDialogStyle_1" parent="@android:style/Theme.Holo.Dialog"/>
-    <style name="AlertDialogStyle_2" parent="@android:style/Theme.Holo.Light.Dialog"/>
-    <style name="AlertDialogStyle_3" parent="@android:style/Theme.Wallpaper"/>
-    <style name="AlertDialogStyle_4" parent="@android:style/Theme.DeviceDefault.Dialog"/>
-    <style name="AlertDialogStyle_5" parent="@android:style/Theme.DeviceDefault.Panel"/>
-    <style name="AlertDialogStyle_6" parent="@android:style/Theme.DeviceDefault.Light.Dialog"/>
-
-    <style name="AlertDialogStyle" parent="@android:style/Theme.Dialog"/>
 
 
 
-    <!--  =========================================================== -->
-    <!--
-   	<style name="Theme.TranslucentActionBar" parent="@android:style/Theme.Holo.Light.DarkActionBar">
-        <item name="android:actionBarStyle">@android:style/Widget.ActionBar</item>
-    </style>
 
-    <style name="Theme.TranslucentActionBar.ActionBar" />
-    
-    <style name="Theme.TranslucentActionBar.ActionBar.Overlay">
-        <item name="android:actionBarStyle">@style/Widget.ActionBar.Transparent</item>
-        <item name="android:windowActionBarOverlay">true</item>
-    </style>
-    
-     <style name="Widget.ActionBar" parent="@android:style/Widget.Holo.Light.ActionBar.Solid.Inverse">
-    </style>
 
-    <style name="Widget.ActionBar.Transparent">
-        <item name="android:background">@android:color/transparent</item>
-    </style>
-      -->
 </resources>

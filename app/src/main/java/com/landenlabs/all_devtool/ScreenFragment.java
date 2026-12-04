@@ -22,10 +22,7 @@
 package com.landenlabs.all_devtool;
 
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -45,19 +42,12 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.FragmentActivity;
 
 import com.landenlabs.all_devtool.dialogs.DrawView;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -81,7 +71,7 @@ public class ScreenFragment extends DevFragment {
     private TextView m_horzWindowText;
     private TextView m_vertPanelText;
     private DrawView m_drawPoints;
-    private Drawable m_actionBarBackground;
+    private final Rect m_barPadding = new Rect();
 
     private DisplayMetrics m_displayMetrics;
 
@@ -114,17 +104,7 @@ public class ScreenFragment extends DevFragment {
         return s_name;
     }
 
-    @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        List<Bitmap> bitmapList = new ArrayList<>();
-        bitmapList.add(Utils.grabScreen(requireActivity()));
-        return bitmapList;
-    }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return null;
-    }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
@@ -148,74 +128,17 @@ public class ScreenFragment extends DevFragment {
     @Override
     public View onCreateView(
             @NonNull LayoutInflater inflater, ViewGroup container,  Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-
-        // This tells the app to draw behind the system bars (draw edge-to-edge)
-        // WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-
         m_context = this.getActivity();
-        //	m_context.setTheme(R.style.Theme_TranslucentActionBar_ActionBar_Overlay);
         m_rootView = inflater.inflate(R.layout.screen_tab, container, false);
-
-
-        // Apply a listener to the root view of the fragment's layout
-        ViewCompat.setOnApplyWindowInsetsListener(m_rootView, (v, windowInsets) -> {
-            // Get the insets for the system bars (Status Bar + Navigation Bar)
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-
-            int topPad = ScreenFragment.s_name.equals(getName()) ? 0 : insets.top;
-
-            // Apply padding to the top of your view to avoid the Status Bar
-            v.setPadding(v.getPaddingLeft(), topPad, v.getPaddingRight(), v.getPaddingBottom());
-
-            // You might need to apply padding/margin to the bottom to avoid the Navigation Bar
-            // v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), insets.bottom);
-
-            // Return the insets so they can be consumed by the system
-            return windowInsets;
-        });
-
         updateView();
-
         return m_rootView;
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        if (requireActivity() instanceof AppCompatActivity appCompatActivity) {
-            if (appCompatActivity.getSupportActionBar() != null) {
-                // appCompatActivity.getSupportActionBar().hide();
-                // m_actionBarBackground = appCompatActivity.getSupportActionBar().getCustomView().getBackground();
-                appCompatActivity.getSupportActionBar().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            }
-        }
-        // WindowCompat.setDecorFitsSystemWindows(requireActivity().getWindow(), false);
-    }
-
-    @Override
-    public void onPause() {
-        super.onPause();
-        if (requireActivity() instanceof AppCompatActivity appCompatActivity) {
-            if (appCompatActivity.getSupportActionBar() != null) {
-                // appCompatActivity.getSupportActionBar().show();
-                // appCompatActivity.getSupportActionBar().setBackgroundDrawable(m_actionBarBackground);
-            }
-        }
-        // WindowCompat.setDecorFitsSystemWindows(requireActivity().getWindow(), true);
-    }
-
-
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        // super.onViewCreated(view, savedInstanceState);
-        cacheFragment();
-        if (GlobalInfo.s_globalInfo.haveActionBarOverlay) {
-            RelativeLayout.LayoutParams relParams = (RelativeLayout.LayoutParams) m_screenDevice.getLayoutParams();
-            int padTop = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT ?
-                    GlobalInfo.s_globalInfo.actionBarHeight * 2 : GlobalInfo.s_globalInfo.actionBarHeight;
-            relParams.setMargins(0, padTop, 0, 0);
+        if (GlobalInfo.s_globalInfo.tabAdapter != null) {
+            setBarPadding(GlobalInfo.s_globalInfo.tabAdapter.getPagePadding());
         }
     }
 
@@ -255,8 +178,9 @@ public class ScreenFragment extends DevFragment {
         TextView screenDensityText = Ui.viewById(m_rootView, R.id.screen_density);
 
         m_screenDevice.setText(Build.MODEL);
-        int widthPx = m_displayMetrics.widthPixels;
-        int heightPx = m_displayMetrics.heightPixels;
+        Rect fullScreen = getFullScreenPx();
+        int widthPx = fullScreen.width();
+        int heightPx = fullScreen.height();
         String sizeStr = String.format(Locale.getDefault(),
                 "%.0f dp x %.0f dp\n%d px x %d px\n%.1f in x %.1f in",
                 Utils.pxToDp(widthPx), Utils.pxToDp(heightPx),
@@ -295,17 +219,8 @@ public class ScreenFragment extends DevFragment {
             themeName = themeName + "\nBest with Theme.Halo";
         themeTv.setText(themeName);
 
-        /*
-         * Dynamically get theme - always returns 'AppTheme' which is set in style
-            try {
-                PackageInfo packageInfo = getPackageMgr().getPackageInfo(GlobalInfo.s_globalInfo.pkgName, 0);
-                 int themeResId = packageInfo.applicationInfo.theme;
-                 String themeName = getResources().getResourceEntryName(themeResId);
-                 themeTv.setText(themeName);
-            } catch (Exception ex) {
-                themeTv.setVisibility(View.GONE);
-            }
-        */
+
+        applyBarPadding();
 
         Message msgObj = m_handler.obtainMessage(MSG_GET_UI_SIZE);
         m_handler.sendMessageDelayed(msgObj, 1000);
@@ -331,6 +246,49 @@ public class ScreenFragment extends DevFragment {
     /**
      * Layout has completed and now we can display the correct screen dimensions.
      */
+    /**
+     * @return Full display size in pixels, including system bars and cutout
+     * (DisplayMetrics excludes the system bars on newer Android).
+     */
+    @SuppressWarnings("deprecation")
+    private Rect getFullScreenPx() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return m_context.getWindowManager().getMaximumWindowMetrics().getBounds();
+        }
+        DisplayMetrics real = new DisplayMetrics();
+        m_context.getWindowManager().getDefaultDisplay().getRealMetrics(real);
+        return new Rect(0, 0, real.widthPixels, real.heightPixels);
+    }
+
+    /**
+     * Page draws under the system bars, tab bar and rail (set by TabPagerAdapter) so the arrows
+     * measure the full window. Keep the labels clear of those bars.
+     */
+    public void setBarPadding(@NonNull Rect barPadding) {
+        m_barPadding.set(barPadding);
+        if (m_rootView != null) {
+            applyBarPadding();
+        }
+    }
+
+    private void applyBarPadding() {
+        int gap = Math.round(Utils.dpToPx(5));
+        setMargins(m_screenDevice, -1, m_barPadding.top + gap, -1, -1);
+        setMargins(Ui.viewById(m_rootView, R.id.theme), m_barPadding.left, -1, -1, -1);
+        setMargins(m_vertPanelArrow, -1, -1, m_barPadding.right, -1);
+        setMargins(m_horzWindowArrow, -1, -1, -1, m_barPadding.bottom + gap * 4);
+    }
+
+    /** Set margins which are not negative. */
+    private static void setMargins(View view, int left, int top, int right, int bottom) {
+        RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) view.getLayoutParams();
+        if (left >= 0) lp.leftMargin = left;
+        if (top >= 0) lp.topMargin = top;
+        if (right >= 0) lp.rightMargin = right;
+        if (bottom >= 0) lp.bottomMargin = bottom;
+        view.setLayoutParams(lp);
+    }
+
     void setPanelSize() {
         int heightPx = m_vertPanelArrow.getHeight();
         float heightDp = Utils.pxToDp(heightPx);

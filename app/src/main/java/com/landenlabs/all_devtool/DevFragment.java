@@ -27,7 +27,6 @@ import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -35,6 +34,8 @@ import android.view.MenuItem;
 import android.view.SubMenu;
 import android.view.View;
 import android.view.Window;
+import android.widget.ListView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -45,12 +46,11 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Lifecycle;
 
 import com.landenlabs.all_devtool.shortcuts.util.SendAnalytics;
+import com.landenlabs.all_devtool.shortcuts.util.SysUtils;
+import com.landenlabs.all_devtool.shortcuts.util.Utils;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -61,13 +61,45 @@ import java.util.Objects;
 public abstract class DevFragment extends Fragment {
     protected SubMenu subMenu;
 
-    protected static final Map<String, WeakReference<DevFragment>> s_devFragmentCache = new HashMap<>();
-
     public abstract String getName();
 
-    // Export methods
-    public abstract List<Bitmap> getBitmaps(int maxHeight);
-    public abstract  List<String> getListAsCsv();
+    // ============================================================================================
+    // Export (share) methods
+
+    /**
+     * @return List view to export when sharing page, or null to share a screen grab.
+     */
+    @Nullable
+    protected ListView getShareListView() {
+        return null;
+    }
+
+    /**
+     * @return Images of page content (full list if {@link #getShareListView()} is provided).
+     */
+    public List<Bitmap> getBitmaps(int maxHeight) {
+        ListView listView = getShareListView();
+        if (listView != null) {
+            return Utils.getListViewAsBitmaps(listView, maxHeight);
+        }
+        List<Bitmap> bitmapList = new ArrayList<>();
+        Bitmap bitmap = Utils.grabScreen(requireActivity());
+        if (bitmap != null && !bitmap.isRecycled()) {
+            bitmapList.add(bitmap);
+        } else {
+            Toast.makeText(getActivity(), "Failed to grab screen\nExit App & retry", Toast.LENGTH_LONG).show();
+        }
+        return bitmapList;
+    }
+
+    /**
+     * @return Page list content as CSV rows, or null if page has no list.
+     */
+    @Nullable
+    public List<String> getListAsCsv() {
+        ListView listView = getShareListView();
+        return (listView != null) ? Utils.getListViewAsCSV(listView) : null;
+    }
 
     // Menu methods
     protected final MenuProvider menuProvider = new MenuProvider() {
@@ -99,28 +131,8 @@ public abstract class DevFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        cacheFragment();
-
+        // System bar insets are applied once to the activity root layout, see DevToolActivity.
         requireActivity().addMenuProvider(menuProvider, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
-
-        // Apply padding to the top of your view to avoid the Status Bar
-        // Apply padding to view pager bottom to avoid navigation buttons
-        boolean fullScreen = "Screen".equals(getName());
-        int topDecor = fullScreen ? 0 : GlobalInfo.s_insets.top;
-        int botDecor = fullScreen ? 0 : GlobalInfo.s_insets.bottom;
-        int tabHeightPx = 40;   // fallback guess.
-
-        View tabBar = s_globalInfo.mainFragActivity.findViewById(R.id.tabs);
-        if (tabBar != null) {
-            tabBar.setY(topDecor);
-            // tabBar.setPadding(tabBar.getPaddingLeft(), topDecor , tabBar.getPaddingRight(),  tabBar.getPaddingBottom());
-            tabHeightPx = Math.max(tabHeightPx,  tabBar.getHeight());
-            if (!fullScreen)
-                topDecor += tabHeightPx;
-        }
-
-        view.setPadding(view.getPaddingLeft(), topDecor , view.getPaddingRight(),  botDecor);
-
     }
 
     // Coming into foreground - update analytics
@@ -147,21 +159,9 @@ public abstract class DevFragment extends Fragment {
     // ============================================================================================
     // DevFragment methods
 
-    protected void cacheFragment() {
-        // LLOG.i(String.format("set %s %08x", getName(), System.identityHashCode(this)));
-        if (this.getActivity() != null)
-            s_devFragmentCache.put(getName(), new WeakReference<>(this));
-    }
-
-    public static DevFragment getFragmentByName(String fragName) {
-        WeakReference<DevFragment> devFragWeakRef = s_devFragmentCache.get(fragName);
-        return devFragWeakRef != null ? devFragWeakRef.get() : null;
-    }
-
     @NonNull
     public <T> T getServiceSafe(String service) {
-        //noinspection unchecked
-        return (T)Objects.requireNonNull(requireActivity().getSystemService(service));
+        return SysUtils.getServiceSafe(requireActivity(), service);
     }
 
     @NonNull
@@ -171,44 +171,38 @@ public abstract class DevFragment extends Fragment {
 
     // ============================================================================================
     protected static final int MY_PERMISSIONS_REQUEST = 27;
+
+    /** @return true if any requested permission was granted. */
+    protected static boolean anyGranted(@NonNull int[] grantResults) {
+        for (int result : grantResults) {
+            if (result == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     protected boolean checkPermissions(String... needPermissions) {
         return checkPermissions(requireActivity(), needPermissions);
     }
 
+    /**
+     * Request any missing runtime permissions. Result is delivered to the current page's
+     * {@link #onRequestPermissionsResult(int, String[], int[])} by DevToolActivity.
+     *
+     * @return true if all permissions are already granted.
+     */
     public static boolean checkPermissions(@NonNull Activity activity, String... needPermissions) {
-        List<String> requestPermissions = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
         for (String needPermission : needPermissions) {
-            if (activity.checkSelfPermission(needPermission) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions.add(needPermission);
-                getPerm(activity, needPermission);
+            if (ContextCompat.checkSelfPermission(activity, needPermission) != PackageManager.PERMISSION_GRANTED) {
+                missing.add(needPermission);
             }
         }
-
-        return requestPermissions.isEmpty();
-    }
-
-    public static  void getPerm(
-            @NonNull Activity context,
-            @NonNull String permission  ) {
-        if (Build.VERSION.SDK_INT >= 31) { // Android 12 (API 31) and above
-            if (ContextCompat.checkSelfPermission( context, permission ) == PackageManager.PERMISSION_GRANTED) {
-                // Permission is already granted
-                LLOG.d( permission , " already granted");
-                // initiateBluetoothConnection();
-            } else if (context.shouldShowRequestPermissionRationale(permission)) {
-                // Explain to the user why you need this permission.
-                LLOG.w( "Please grant ", permission, " to connect to devices.");
-                s_globalInfo.requestPerm.launch(permission);
-            } else {
-                // Directly request the permission
-                s_globalInfo.requestPerm.launch(permission);
-            }
-        } else {
-            // For Android versions below 12, BLUETOOTH_CONNECT is not a runtime permission.
-            // The <uses-permission> declaration in the manifest is sufficient.
-            // However, you'll still need BLUETOOTH and BLUETOOTH_ADMIN for pre-Android 12.
-            LLOG.d(permission , " not required for this Android version.");
-            // initiateBluetoothConnection();
+        if (!missing.isEmpty() && s_globalInfo.requestPerms != null) {
+            LLOG.d("Request permissions ", missing.toString());
+            s_globalInfo.requestPerms.launch(missing.toArray(new String[0]));
         }
+        return missing.isEmpty();
     }
 }

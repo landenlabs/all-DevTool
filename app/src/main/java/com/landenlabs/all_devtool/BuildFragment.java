@@ -21,11 +21,11 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
@@ -47,7 +47,6 @@ import com.landenlabs.all_devtool.shortcuts.util.Utils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -76,14 +75,11 @@ public class BuildFragment extends DevFragment {
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
-    @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
-    }
+
 
     // --- Fragment methods
     @Override
@@ -235,7 +231,7 @@ public class BuildFragment extends DevFragment {
             if ((groupPosition & 1) == 1)
                 expandView.setBackgroundColor(0);
             else
-                expandView.setBackgroundColor(0x80d0ffe0);
+                expandView.setBackgroundColor(Utils.ROW_COLOR_ALT);
 
             expandView.setTag(groupPosition);
             return expandView;
@@ -300,7 +296,7 @@ public class BuildFragment extends DevFragment {
             if ((groupPosition & 1) == 1)
                 summaryView.setBackgroundColor(0);
             else
-                summaryView.setBackgroundColor(0x80d0ffe0);
+                summaryView.setBackgroundColor(Utils.ROW_COLOR_ALT);
 
             summaryView.setTag(groupPosition);
             summaryView.setOnClickListener(this);

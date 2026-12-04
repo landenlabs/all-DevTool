@@ -43,28 +43,4 @@ public class AlarmService extends IntentService {
         //xx AlarmReceiver.completeWakefulIntent(intent);
     }
 
-    /*
-    public void sendNotification(String msg) {
-        LLOG.i("Preparing to send notification...: " + msg);
-        alarmNotificationManager = (NotificationManager) this
-                .getSystemService(Context.NOTIFICATION_SERVICE);
-
-        PendingIntent contentIntent = PendingIntent.getActivity(this, 0,
-                new Intent(this, DevStuffActivity.class), 0);
-
-        // Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), R.drawable.dev_tool);
-        NotificationCompat.Builder alamNotificationBuilder =
-                new NotificationCompat.Builder(this)
-                        .setContentTitle("DevStuff Alarm")
-                        .setSmallIcon(R.drawable.dev_tool)
-                       // .setLargeIcon(largeIcon)
-                        .setStyle(new NotificationCompat.BigTextStyle().bigText(msg))
-                        .setContentText(msg);
-
-        alamNotificationBuilder.setContentIntent(contentIntent);
-        alarmNotificationManager.notify(1, alamNotificationBuilder.build());
-        LLOG.i("Notification sent.");
-    }
-
-    */
 }

@@ -61,25 +61,4 @@ public class LLog {
             Log.e(LOG_PREFIX, String.join(" ", args));
     }
     
-    /*
-    private static final String NAME = LLog.class.getCanonicalName();
-
-    public static String getTag() {
-        String tag = "";
-        final StackTraceElement[] ste = Thread.currentThread().getStackTrace();
-        for (int idx = 0; idx < ste.length; idx++) {
-            StackTraceElement elem = ste[idx];
-            if (elem.getMethodName().equals("getTag") && elem.getClassName().equals(NAME)) {
-                while (++idx < ste.length) {
-                    elem = ste[idx];
-                    if (!elem.getClassName().equals(NAME))
-                        break;
-                }
-                tag = "("+elem.getFileName() + ":" + elem.getLineNumber()+") ";
-                return tag;
-            }
-        }
-        return tag;
-    }
-    */
 }

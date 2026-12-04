@@ -21,17 +21,8 @@
 
 package com.landenlabs.all_devtool;
 
-import android.app.Activity;
-import android.content.pm.ActivityInfo;
-import android.content.res.Resources.Theme;
-import android.content.res.TypedArray;
-import android.graphics.drawable.Drawable;
-import android.util.TypedValue;
 
 import androidx.activity.result.ActivityResultLauncher;
-import androidx.annotation.AttrRes;
-import androidx.annotation.StyleableRes;
-import androidx.core.graphics.Insets;
 
 /**
  * Manage global app information in singleton class.
@@ -44,7 +35,6 @@ public class GlobalInfo {
     public final static GlobalInfo s_globalInfo = new GlobalInfo();
 
     public final static String STARTUP_FRAG = "StartupFrag";
-    public static Insets s_insets;
 
     // Main global info - set by startup activity DevToolActivity.
     public final String appName = "DevTool";
@@ -52,71 +42,17 @@ public class GlobalInfo {
     public String version;
     public boolean isDebug = false;
     public boolean isLockedOrientation = false;
-    public int lockedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
     public DevToolActivity mainFragActivity;
     public TabPagerAdapter tabAdapter;
-    // public ActionProvider shareActionProvider;
     public String themeName = "Theme.Holo";  // Default theme set in our style.
-    public ActivityResultLauncher<String> requestPerm;
-
-    // Used to draw transparent 'screen' fragment.
-    public Drawable actionBarBackground;
-    public int actionBarHeight;
-    public boolean haveActionBar = false;
-    public boolean haveActionBarOverlay = false;
-
-    public static void grabThemeSettings(Activity activity) {
-        GlobalInfo.s_globalInfo.haveActionBar = (activity.getActionBar() != null);
-        if (GlobalInfo.s_globalInfo.haveActionBar) {
-
-            Theme actionBarTheme = activity.getActionBar().getThemedContext().getTheme();
-            {
-                int[] attrs = {
-                    android.R.attr.actionModeBackground
-                };
-                try (TypedArray typedArray = actionBarTheme.obtainStyledAttributes(attrs)) {
-                    int cnt = typedArray.getIndexCount();
-                    if (cnt != 0) {
-                        int attrIdx = typedArray.getIndex(0);
-                        // String str = typedArray.getString(attrIdx);
-                        GlobalInfo.s_globalInfo.actionBarBackground = typedArray.getDrawable(attrIdx);
-                    }
-                    typedArray.recycle();
-                }
-            }
-
-            // int[] attrs = { android.R.attr.actionBarSize };
-
-            TypedValue tv = new TypedValue();
-            if (activity.getTheme().resolveAttribute(android.R.attr.actionBarSize, tv, true)) {
-                GlobalInfo.s_globalInfo.actionBarHeight = TypedValue.complexToDimensionPixelSize(tv.data,
-                        activity.getResources().getDisplayMetrics());
-            }
-
-            // if (activity.getTheme().resolveAttribute(android.R.attr.windowActionBarOverlay, tv, true))
-            {
-                int[] attrs = {android.R.attr.windowActionBarOverlay};
-                TypedArray typedArray = actionBarTheme.obtainStyledAttributes(attrs);
-                int cnt = typedArray.getIndexCount();
-                if (cnt != 0) {
-                    int attrIdx = typedArray.getIndex(0);
-                    GlobalInfo.s_globalInfo.haveActionBarOverlay = typedArray.getBoolean(attrIdx, false);
-                }
-                typedArray.recycle();
-            }
-        } else {
-            GlobalInfo.s_globalInfo.actionBarHeight = 0;
-        }
-
-    }
+    public ActivityResultLauncher<String[]> requestPerms;
 
     /**
      * Return theme resource for theme index.
-     * @param themeIdx (0..10), if api >=21 (0..13)
+     * @param themeIdx (0..17)
      */
     public static int getThemeResId(int themeIdx) {
-        // return themeIdx + R.style.Theme_00;
         return switch (themeIdx) {
             case 0 -> R.style.Theme_00;
             case 1 -> R.style.Theme_01;
@@ -129,16 +65,14 @@ public class GlobalInfo {
             case 8 -> R.style.Theme_08;
             case 9 -> R.style.Theme_09;
             case 10 -> R.style.Theme_10;
-            default -> switch (themeIdx) {
-                case 11 -> R.style.Theme_11;
-                case 12 -> R.style.Theme_12;
-                case 13 -> R.style.Theme_13;
-                case 14 -> R.style.Theme_14;
-                case 15 -> R.style.Theme_15;
-                case 16 -> R.style.Theme_16;
-                case 17 -> R.style.Theme_17;
-                default -> R.style.Theme_06;
-            };
+            case 11 -> R.style.Theme_11;
+            case 12 -> R.style.Theme_12;
+            case 13 -> R.style.Theme_13;
+            case 14 -> R.style.Theme_14;
+            case 15 -> R.style.Theme_15;
+            case 16 -> R.style.Theme_16;
+            case 17 -> R.style.Theme_17;
+            default -> R.style.Theme_06;
         };
 
     }

@@ -102,7 +102,7 @@ public abstract class NumBaseFragment extends DevFragment {
         TypedArray ta = m_context.getTheme().obtainStyledAttributes(attrs);
         m_backgroundColor = ta.getColor(0, -1);
         ta.recycle();
-        m_alternateColor = Utils.blend(m_backgroundColor, 0x80d0ffe0);
+        m_alternateColor = Utils.blend(m_backgroundColor, Utils.ROW_COLOR_ALT);
 
         m_list.clear();
         addToList();
@@ -162,20 +162,6 @@ public abstract class NumBaseFragment extends DevFragment {
         }
     }
 
-    /*
-    final TypedValue value = obtainTempTypedValue();
-        try {
-        final ResourcesImpl impl = mResourcesImpl;
-        impl.getValue(id, value, true);
-        if (value.type == TypedValue.TYPE_DIMENSION) {
-            return TypedValue.complexToDimension(value.data, impl.getDisplayMetrics());
-        }
-        throw new NotFoundException("Resource ID #0x" + Integer.toHexString(id)
-                + " type #0x" + Integer.toHexString(value.type) + " is not valid");
-    } finally {
-        releaseTempTypedValue(value);
-    }
-    */
 
     protected void addNum(String name, int attrId, String numType) {
         int[] attrs = {attrId};

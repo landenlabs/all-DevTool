@@ -21,9 +21,9 @@
 
 package com.landenlabs.all_devtool;
 
+import android.widget.ListView;
 import static com.landenlabs.all_devtool.shortcuts.util.SysUtils.getShellCmd;
 
-import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
@@ -101,14 +101,15 @@ public class PropFragment extends DevFragment {
     }
 
     @Override
-    public List<Bitmap> getBitmaps(int maxHeight) {
-        return null; // Utils.getListViewAsBitmaps(m_listView, maxHeight);
+    protected ListView getShareListView() {
+        return m_listView;
     }
 
     @Override
-    public List<String> getListAsCsv() {
-        return Utils.getListViewAsCSV(m_listView);
+    public List<Bitmap> getBitmaps(int maxHeight) {
+        return null;    // Disabled, long property list is too large for an image.
     }
+
 
     // ============================================================================================
     // Fragment methods
@@ -351,21 +352,6 @@ public class PropFragment extends DevFragment {
     // ============================================================================================
     // Internal methods
 
-    private String getGlobalSettingValues(Map<String, String> secureList) {
-        ContentResolver cr = requireContext().getContentResolver();
-        // Cursor globalCursor = null;
-        String aeroplaneMode = null;
-
-        // globalCursor = cr.query(Settings.Global.CONTENT_URI, null, null, null, null);
-        // if (globalCursor != null && globalCursor.moveToFirst()){
-            aeroplaneMode =  Settings.Global.getString(cr, Settings.Global.AIRPLANE_MODE_RADIOS);
-            secureList.put(Settings.Global.AIRPLANE_MODE_RADIOS, aeroplaneMode);
-        // }
-        // if (globalCursor != null) {
-        //     globalCursor.close();
-        // }
-        return aeroplaneMode;
-    }
 
     void addString(String name, String value) {
         if (!TextUtils.isEmpty(value))
@@ -435,16 +421,14 @@ public class PropFragment extends DevFragment {
 
             String text = key + val;
 
-            if (!TextUtils.isEmpty(m_filter) && (m_filter.equals("*")
-                    || text.matches(m_filter)
-                    || Utils.containsIgnoreCase(text, m_filter))) {
-                expandView.setBackgroundColor(0x80ffff00);
+            if (Utils.matchesFilter(text, m_filter)) {
+                expandView.setBackgroundColor(Utils.ROW_COLOR_MATCH);
             } else {
 
                 if ((groupPosition & 1) == 1)
                     expandView.setBackgroundColor(0);
                 else
-                    expandView.setBackgroundColor(0x80d0ffe0);
+                    expandView.setBackgroundColor(Utils.ROW_COLOR_ALT);
             }
 
             expandView.setTag(groupPosition);
@@ -512,7 +496,7 @@ public class PropFragment extends DevFragment {
             if ((groupPosition & 1) == 1)
                 summaryView.setBackgroundColor(0);
             else
-                summaryView.setBackgroundColor(0x80d0ffe0);
+                summaryView.setBackgroundColor(Utils.ROW_COLOR_ALT);
 
             summaryView.setTag(groupPosition);
             summaryView.setOnClickListener(this);

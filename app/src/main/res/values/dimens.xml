@@ -34,4 +34,7 @@
     <dimen name="console_col3Width">110dp</dimen>
     <dimen name="console_col4Width">90dp</dimen>
 
+    <!-- Wide (tablet) layout, see layout-w840dp/main.xml -->
+    <dimen name="tab_rail_width">160dp</dimen>
+
 </resources>
