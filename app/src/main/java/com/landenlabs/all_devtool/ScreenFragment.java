@@ -155,7 +155,7 @@ public class ScreenFragment extends DevFragment {
         }
 
         item.setChecked(true);
-        return super.onOptionsItemSelected(item);
+        return false;   // Not consumed, same as Fragment.onOptionsItemSelected()
     }
 
     @Override

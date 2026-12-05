@@ -143,7 +143,7 @@ public class NetstatFragment extends DevFragment {
                 m_titleTime.setText("");
                 m_titleTime.setHint("enter search text");
                 InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
-                imm.showSoftInput(m_titleTime, InputMethodManager.SHOW_IMPLICIT);
+                imm.showSoftInput(m_titleTime, 0);
             }
         });
 
@@ -156,7 +156,7 @@ public class NetstatFragment extends DevFragment {
                 {
                     InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
                     // imm.showSoftInput(m_titleTime, InputMethodManager.HIDE_IMPLICIT_ONLY);
-                    imm.toggleSoftInput(0, 0);
+                    imm.hideSoftInputFromWindow(edView.getWindowToken(), 0);
 
                     m_filter = edView.getText().toString();
                     Toast.makeText(getContext(), "Searching for " + m_filter , Toast.LENGTH_SHORT).show();
@@ -488,7 +488,7 @@ public class NetstatFragment extends DevFragment {
     // DevFragment
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+    public void onPermissionsResult(@NonNull String[] permissions, @NonNull int[] grantResults) {
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             updateList();
         }

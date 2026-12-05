@@ -23,7 +23,10 @@ package com.landenlabs.all_devtool.dialogs;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
-import android.app.DialogFragment;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
+import androidx.fragment.app.DialogFragment;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -101,7 +104,16 @@ public class UninstallDialog extends DialogFragment {
             final int idx,
             boolean allUsers) {
         DialogFragment newFragment =  UninstallDialog.create(devFragment, pkgInfoList, idx, allUsers);
-        newFragment.show(devFragment.requireActivity().getFragmentManager(), "dialog");
+        newFragment.show(devFragment.requireActivity().getSupportFragmentManager(), "dialog");
+    }
+
+    /**
+     * ACTION_UNINSTALL_PACKAGE deprecated in API 29 (replacement PackageInstaller.uninstall needs
+     * a different flow), kept so uninstall behavior is unchanged.
+     */
+    @SuppressWarnings("deprecation")
+    private static String getUninstallAction() {
+        return Intent.ACTION_UNINSTALL_PACKAGE;
     }
 
     /**
@@ -123,7 +135,7 @@ public class UninstallDialog extends DialogFragment {
                       = "android.intent.extra.UNINSTALL_ALL_USERS";
                 */
 
-                Intent intent = new Intent(Intent.ACTION_UNINSTALL_PACKAGE);
+                Intent intent = new Intent(getUninstallAction());
                 intent.setData(Uri.parse("package:" + pkgName));
                 if (m_allUsers) {
                     intent.putExtra("android.intent.extra.UNINSTALL_ALL_USERS", true);
@@ -149,18 +161,19 @@ public class UninstallDialog extends DialogFragment {
     static final String PKGINFO_LIST = "pkg_list";
     static final String PKG_IDX = "pkg_idx";
 
+    @NonNull
     @Override
-    public Dialog onCreateDialog(Bundle savedInstanceState) {
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
 
         if (savedInstanceState != null) {
-            m_pkgInfoList = savedInstanceState.getParcelableArrayList(PKGINFO_LIST);
+            m_pkgInfoList = BundleCompat.getParcelableArrayList(savedInstanceState, PKGINFO_LIST, PackageInfo.class);
             m_idx = savedInstanceState.getInt(PKG_IDX, m_idx);
             mLog.i("onCreateDialog " + ((m_pkgInfoList != null) ? m_pkgInfoList.size() : 0));
         } else {
             mLog.i("onCreateDialog ");
         }
 
-        LayoutInflater inflater = getActivity().getLayoutInflater();
+        LayoutInflater inflater = requireActivity().getLayoutInflater();
         m_dialogLayout = inflater.inflate(R.layout.uninstall_dlg, null);
         m_installGroup = Ui.viewById(m_dialogLayout, R.id.uninstall_group);
         m_uninstallBtn = Ui.viewById(m_dialogLayout, R.id.uninstall_all_btn);
@@ -169,14 +182,14 @@ public class UninstallDialog extends DialogFragment {
         m_prompt = true;
         updateDialog();
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(getActivity());
+        AlertDialog.Builder builder = new AlertDialog.Builder(requireActivity());
         builder.setView(m_dialogLayout);
 
         m_uninstallBtn.setOnClickListener( new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (!uninstallPackages()) {
-                    getDialog().cancel();
+                    requireDialog().cancel();
                 }
             }
         });
@@ -184,7 +197,7 @@ public class UninstallDialog extends DialogFragment {
         m_cancelBtn.setOnClickListener( new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                getDialog().cancel();
+                requireDialog().cancel();
             }
         });
 
@@ -205,7 +218,7 @@ public class UninstallDialog extends DialogFragment {
     }
 
     @Override
-    public void onSaveInstanceState(Bundle savedInstanceState) {
+    public void onSaveInstanceState(@NonNull Bundle savedInstanceState) {
         mLog.i("onSaveInstanceState " + m_pkgInfoList.size());
         // Save the user's current game state
         savedInstanceState.putParcelableArrayList(PKGINFO_LIST, m_pkgInfoList);
@@ -221,7 +234,7 @@ public class UninstallDialog extends DialogFragment {
         mLog.i("onStart " + ((m_pkgInfoList != null) ? m_pkgInfoList.size() : 0));
         if (!m_prompt) {
             if (!uninstallPackages()) {
-                getDialog().cancel();
+                requireDialog().cancel();
             }
         }
         m_prompt = false;
@@ -231,12 +244,6 @@ public class UninstallDialog extends DialogFragment {
     public void onStop() {
         mLog.i("onStop UninstallDialog");
         super.onStop();
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        mLog.i("onActivityResult UninstallDialog");
     }
 
     private void updateDialog() {

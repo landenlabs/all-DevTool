@@ -131,7 +131,7 @@ public class ProcFragment extends DevFragment {
                 m_titleTime.setText("");
                 m_titleTime.setHint("enter search text");
                 InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
-                imm.showSoftInput(m_titleTime, InputMethodManager.SHOW_IMPLICIT);
+                imm.showSoftInput(m_titleTime, 0);
             }
         });
 
@@ -144,7 +144,7 @@ public class ProcFragment extends DevFragment {
                 {
                     InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
                     // imm.showSoftInput(m_titleTime, InputMethodManager.HIDE_IMPLICIT_ONLY);
-                    imm.toggleSoftInput(0, 0);
+                    imm.hideSoftInputFromWindow(edView.getWindowToken(), 0);
 
                     Toast.makeText(getContext(), "Searching...", Toast.LENGTH_SHORT).show();
                     m_filter = edView.getText().toString();
@@ -215,8 +215,8 @@ public class ProcFragment extends DevFragment {
             addString("BOARD", Build.BOARD);
             addString("BOOTLOADER", Build.BOOTLOADER);
             addString("BRAND", Build.BRAND);
-            addString("CPU_ABI", Build.CPU_ABI);
-            addString("CPU_ABI2", Build.CPU_ABI2);
+            addString("CPU_ABI", LegacyBuild.CPU_ABI);
+            addString("CPU_ABI2", LegacyBuild.CPU_ABI2);
             addString("OS.ARCH", System.getProperty("os.arch"));
             if (Build.VERSION.SDK_INT >= 21) {
                 // addString("SUPPORTED_ABIS", Arrays.toString(Build.SUPPORTED_ABIS));

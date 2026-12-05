@@ -26,7 +26,6 @@ import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.hardware.Camera;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -61,10 +60,7 @@ public class LightFragment extends DevFragment
 
     private ToggleButton m_cameraLightTb;
 
-    // SDK < 23
-    private Camera m_camera;
-
-    // SDK >= 23
+    // Torch control, minSdk 26 so always CameraManager (legacy android.hardware.Camera removed).
     private String mCameraId;
     CameraManager mCameraManager;
     private float m_cameraPercent = 0.5f;
@@ -122,44 +118,17 @@ public class LightFragment extends DevFragment
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            try {
-                // checkPermissions(Manifest.permission.CAMERA);
-                m_camera = Camera.open();
-            } catch (Exception ex) {
-                LLOG.e(ex.getMessage());
-            }
-        }
-    }
-
-    @Override
     public void onAttach(Context context) {
         super.onAttach(context);
         try {
-            if (Build.VERSION.SDK_INT < 23) {
-                if (checkPermissions(Manifest.permission.CAMERA)) {
-                    m_camera = Camera.open();
-                }
-            } else {
-                if (!checkSystemWritePermission()) {
-                    requestSystemWritePermission();
-                }
-                mCameraManager = getServiceSafe(Context.CAMERA_SERVICE);
-                String[] cameraIds = mCameraManager.getCameraIdList();
-                mCameraId = cameraIds[0];
+            if (!checkSystemWritePermission()) {
+                requestSystemWritePermission();
             }
+            mCameraManager = getServiceSafe(Context.CAMERA_SERVICE);
+            String[] cameraIds = mCameraManager.getCameraIdList();
+            mCameraId = cameraIds[0];
         } catch (Exception ex) {
             LLOG.e(ex.getMessage());
-        }
-    }
-
-    @Override
-    public void onDetach() {
-        super.onDetach();
-        if (m_camera != null) {
-            m_camera.release();
-            m_camera = null;
         }
     }
 
@@ -204,34 +173,19 @@ public class LightFragment extends DevFragment
     // Utility functions
 
     private void turnFlashlightOn() {
-        if (!camera23(true)) {
-            Camera.Parameters parameters = m_camera.getParameters();
-            parameters.setFlashMode(Camera.Parameters.FLASH_MODE_TORCH);
-            // parameters.setFlashMode(Camera.Parameters.FLASH_MODE_ON);
-            m_camera.setParameters(parameters);
-            m_camera.startPreview();
-        }
+        setTorch(true);
     }
 
     private void turnFlashlightOff() {
-        if (!camera23(false)) {
-            Camera.Parameters parameters = m_camera.getParameters();
-            parameters.setFlashMode(Camera.Parameters.FLASH_MODE_OFF);
-            m_camera.setParameters(parameters);
-            m_camera.stopPreview();
-        }
+        setTorch(false);
     }
 
-    private boolean camera23(boolean flashOn) {
+    private void setTorch(boolean flashOn) {
         try {
-            if (Build.VERSION.SDK_INT >= 23) {
-                mCameraManager.setTorchMode(mCameraId, flashOn);
-                return true;
-            }
+            mCameraManager.setTorchMode(mCameraId, flashOn);
         } catch (Exception ex) {
             LLOG.e(ex.getMessage());
         }
-        return false;
     }
 
     FlashCameraThread flashCamera;

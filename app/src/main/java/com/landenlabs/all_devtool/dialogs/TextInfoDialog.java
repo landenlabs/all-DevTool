@@ -24,7 +24,10 @@ package com.landenlabs.all_devtool.dialogs;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.app.Dialog;
-import android.app.DialogFragment;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
+import androidx.fragment.app.DialogFragment;
 import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -104,7 +107,7 @@ public class TextInfoDialog extends DialogFragment {
 
     public static void showDialog(TextFragment textFragment, final ArrayList<TextInfo> textInfoList, final int idx) {
         DialogFragment newFragment = TextInfoDialog.create(textFragment, textInfoList, idx);
-        newFragment.show(textFragment.requireActivity().getFragmentManager(), "dialog");
+        newFragment.show(textFragment.requireActivity().getSupportFragmentManager(), "dialog");
     }
 
     void setTouch(View view) {
@@ -177,15 +180,16 @@ public class TextInfoDialog extends DialogFragment {
         return true;
     }
 
+    @NonNull
     @Override
-    public Dialog onCreateDialog(Bundle savedInstanceState) {
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
 
         if (savedInstanceState != null) {
-            m_textInfoList = savedInstanceState.getParcelableArrayList(STATE_LIST);
+            m_textInfoList = BundleCompat.getParcelableArrayList(savedInstanceState, STATE_LIST, TextInfo.class);
             m_idx = savedInstanceState.getInt(STATE_IDX, m_idx);
         }
 
-        LayoutInflater inflater = getActivity().getLayoutInflater();
+        LayoutInflater inflater = requireActivity().getLayoutInflater();
         m_dialogLayout = inflater.inflate(R.layout.text_dlg, null);
         m_textHeight = Ui.viewById(m_dialogLayout, R.id.text_height);
         m_textGroup = m_dialogLayout.findViewById(R.id.text_group);
@@ -206,7 +210,7 @@ public class TextInfoDialog extends DialogFragment {
         updateDialog();
         setTouch(m_dialogLayout);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(getActivity());
+        AlertDialog.Builder builder = new AlertDialog.Builder(requireActivity());
         builder.setView(m_dialogLayout);
 
         builder.setCancelable(false)
@@ -222,7 +226,7 @@ public class TextInfoDialog extends DialogFragment {
     }
 
     @Override
-    public void onSaveInstanceState(Bundle savedInstanceState) {
+    public void onSaveInstanceState(@NonNull Bundle savedInstanceState) {
         // Save the user's current game state
         savedInstanceState.putParcelableArrayList(STATE_LIST, m_textInfoList);
         savedInstanceState.putInt(STATE_IDX, m_idx);

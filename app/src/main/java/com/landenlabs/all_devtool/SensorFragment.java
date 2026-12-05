@@ -46,6 +46,7 @@ import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.SparseArray;
@@ -76,6 +77,7 @@ import com.androidplot.xy.XYPlot;
 import com.androidplot.xy.XYSeries;
 import com.landenlabs.all_devtool.shortcuts.util.SoundMeter;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
+import com.landenlabs.all_devtool.shortcuts.util.WifiCompat;
 
 import java.text.FieldPosition;
 import java.text.Format;
@@ -217,7 +219,7 @@ public class SensorFragment extends DevFragment
     }
 
     // ---- Timer
-    private final Handler m_handler = new Handler();
+    private final Handler m_handler = new Handler(Looper.getMainLooper());
     private final Runnable m_updateElapsedTimeTask = new Runnable() {
         public void run() {
             updatePlot();
@@ -355,7 +357,7 @@ public class SensorFragment extends DevFragment
         } else if (itemId == R.id.sensor_menu_data_clear) {
             clearSeries();
         }
-        return super.onOptionsItemSelected(item);
+        return false;   // Not consumed, same as Fragment.onOptionsItemSelected()
     }
 
     @Override
@@ -396,15 +398,11 @@ public class SensorFragment extends DevFragment
     // ============================================================================================
     // Permission
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        switch (requestCode) {
-            case MY_PERMISSIONS_REQUEST: {
-                if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    if (permissions[0].equals(Manifest.permission.RECORD_AUDIO)) {
-                        m_soundMeter = new SoundMeter();
-                        m_soundMeter.start(getContext());
-                    }
-                }
+    public void onPermissionsResult(@NonNull String[] permissions, @NonNull int[] grantResults) {
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (permissions[0].equals(Manifest.permission.RECORD_AUDIO)) {
+                m_soundMeter = new SoundMeter();
+                m_soundMeter.start(getContext());
             }
         }
     }
@@ -836,10 +834,10 @@ public class SensorFragment extends DevFragment
         }
 
         WifiManager wifiMgr = (WifiManager) requireContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wifiMgr != null && wifiMgr.isWifiEnabled() && wifiMgr.getDhcpInfo() != null && m_seriesWifi != null) {
-            WifiInfo wifiInfo = wifiMgr.getConnectionInfo();
+        if (wifiMgr != null && wifiMgr.isWifiEnabled() && WifiCompat.getDhcpInfo(wifiMgr) != null && m_seriesWifi != null) {
+            WifiInfo wifiInfo = WifiCompat.getConnectionInfo(wifiMgr);
             int numberOfLevels = 10;
-            int level = WifiManager.calculateSignalLevel(wifiInfo.getRssi(), numberOfLevels + 1);
+            int level = WifiCompat.calculateSignalLevel(wifiInfo.getRssi(), numberOfLevels + 1);
             int wifiLevel = 100 * level / numberOfLevels;
             add(m_seriesWifi, null, wifiLevel);
             m_plotValues.put(WIFI_STR, String.valueOf(wifiLevel));

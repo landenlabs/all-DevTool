@@ -42,6 +42,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.Handler;
+import android.os.Looper;
 import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -56,6 +57,7 @@ import androidx.core.content.ContextCompat;
 
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
+import com.landenlabs.all_devtool.shortcuts.util.WifiCompat;
 
 import java.math.BigInteger;
 import java.net.InetAddress;
@@ -118,7 +120,7 @@ public class ConsoleFragment extends DevFragment implements View.OnClickListener
 
     // ---- Timer
     private static final int REFRESH_MSEC = 1000;
-    private final Handler m_handler = new Handler();
+    private final Handler m_handler = new Handler(Looper.getMainLooper());
     private final Runnable m_updateElapsedTimeTask = new Runnable() {
         public void run() {
             updateConsole();
@@ -391,18 +393,18 @@ public class ConsoleFragment extends DevFragment implements View.OnClickListener
             // ----- Network WiFi-----
 
             WifiManager wifiMgr = getServiceSafe(Context.WIFI_SERVICE);
-            if (wifiMgr.isWifiEnabled() && wifiMgr.getDhcpInfo() != null) {
-                DhcpInfo dhcpInfo = wifiMgr.getDhcpInfo();
+            DhcpInfo dhcpInfo = WifiCompat.getDhcpInfo(wifiMgr);
+            if (wifiMgr.isWifiEnabled() && dhcpInfo != null) {
 
 
                 byte[] myIPAddress = BigInteger.valueOf(dhcpInfo.ipAddress).toByteArray();
                 InetAddress myInetIP = InetAddress.getByAddress(myIPAddress);
 
                 mNetworkViews.get(NETWORK_WIFI_IP).get(1).setText(myInetIP.getHostAddress());
-                WifiInfo wifiInfo = wifiMgr.getConnectionInfo();
+                WifiInfo wifiInfo = WifiCompat.getConnectionInfo(wifiMgr);
                 mNetworkViews.get(NETWORK_WIFI_SPEED).get(1).setText(String.valueOf(wifiInfo.getLinkSpeed()));
                 int numberOfLevels = 10;
-                int level = WifiManager.calculateSignalLevel(wifiInfo.getRssi(), numberOfLevels + 1);
+                int level = WifiCompat.calculateSignalLevel(wifiInfo.getRssi(), numberOfLevels + 1);
                 mNetworkViews.get(NETWORK_WIFI_SIGNAL).get(1).setText(String.format("%%%d", 100 * level / numberOfLevels));
             }
         } catch (Exception ex) {

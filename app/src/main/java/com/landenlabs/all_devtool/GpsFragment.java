@@ -34,13 +34,13 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.location.Address;
 import android.location.Geocoder;
-import android.location.GnssStatus;
-import android.location.GpsStatus;
 import android.location.Location;
 import android.location.LocationManager;
 import android.location.LocationProvider;
+import android.location.provider.ProviderProperties;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
@@ -63,10 +63,11 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.location.GnssStatusCompat;
+import androidx.core.location.LocationManagerCompat;
 
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
-import com.google.android.gms.common.api.GoogleApiClient;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationAvailability;
 import com.google.android.gms.location.LocationCallback;
@@ -74,6 +75,7 @@ import com.google.android.gms.location.LocationListener;
 import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
 import com.landenlabs.all_devtool.receivers.GpsReceiver;
@@ -101,10 +103,7 @@ import java.util.concurrent.TimeUnit;
 public class GpsFragment extends DevFragment implements
         View.OnClickListener,
         LocationListener,
-        android.location.LocationListener,
-        GpsStatus.Listener,
-        GoogleApiClient.ConnectionCallbacks,
-        GoogleApiClient.OnConnectionFailedListener {
+        android.location.LocationListener {
 
     public static final String s_name = "GPS";
 
@@ -144,8 +143,10 @@ public class GpsFragment extends DevFragment implements
 
     private LocationManager m_locMgr;
     private LocationRequest m_locationRequest;
-    private final LocationCallback m_fuseCallback = null;
-    private GoogleApiClient m_googleApiClient;
+    private final LocationCallback m_fuseCallback = new FuseCallback();
+    // Null when Google Play services are unavailable (no fused provider).
+    private FusedLocationProviderClient m_fusedClient;
+    private GnssStatusCompat.Callback m_gnssStatusCallback;
 
     private static class LocInfo {
         Location m_currLocation;
@@ -215,14 +216,43 @@ public class GpsFragment extends DevFragment implements
 
     @SuppressLint("MissingPermission")
     private void addGpsListener() {
-        // TODO - fix this so it works in DevTool
-        GnssStatus.Callback gnssStatusCallBack = new GnssStatus.Callback() {
+        removeGpsListener();
+        m_gnssStatusCallback = new GnssStatusCompat.Callback() {
             @Override
-            public void onSatelliteStatusChanged(GnssStatus status) {
-                // satelliteCount = status.getSatelliteCount();
+            public void onStarted() {
+                onGnssEvent("GPS event started");
+            }
+
+            @Override
+            public void onStopped() {
+                onGnssEvent("GPS event stopped");
+            }
+
+            @Override
+            public void onFirstFix(int ttffMillis) {
+                onGnssEvent("GPS first fix");
             }
         };
-        m_locMgr.registerGnssStatusCallback(gnssStatusCallBack);
+        LocationManagerCompat.registerGnssStatusCallback(m_locMgr, m_gnssStatusCallback,
+                new Handler(Looper.getMainLooper()));
+    }
+
+    private void removeGpsListener() {
+        if (m_gnssStatusCallback != null && m_locMgr != null) {
+            LocationManagerCompat.unregisterGnssStatusCallback(m_locMgr, m_gnssStatusCallback);
+        }
+        m_gnssStatusCallback = null;
+    }
+
+    /**
+     * Build request, settings are also used for LocationManager when Play services are unavailable.
+     */
+    private static LocationRequest buildLocationRequest(int priority, long minUpdateMillis, float minDistanceM) {
+        return new LocationRequest.Builder(priority, GPS_INTERVAL)
+                .setMaxUpdates(1)
+                .setMinUpdateIntervalMillis(minUpdateMillis)
+                .setMinUpdateDistanceMeters(minDistanceM)
+                .build();
     }
 
     // ============================================================================================
@@ -277,18 +307,10 @@ public class GpsFragment extends DevFragment implements
 
         m_gpsTv = Ui.viewById(rootView, R.id.gps);
         // Request settings are also used for LocationManager when Play services are unavailable.
-        m_locationRequest = new LocationRequest();
-        m_locationRequest.setNumUpdates(1);
-        m_locationRequest.setInterval(GPS_INTERVAL);
-        m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
-        m_locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
+        m_locationRequest = buildLocationRequest(Priority.PRIORITY_HIGH_ACCURACY, GPS_FASTEST_INTERVAL, 0);
 
         if (isGooglePlayServicesAvailable()) {
-            m_googleApiClient = new GoogleApiClient.Builder(this.requireActivity())
-                    .addApi(LocationServices.API)
-                    .addConnectionCallbacks(this)
-                    .addOnConnectionFailedListener(this)
-                    .build();
+            m_fusedClient = LocationServices.getFusedLocationProviderClient(requireActivity());
             // Priority needs to match permissions.
             //  Use LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY with
             // <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -362,8 +384,9 @@ public class GpsFragment extends DevFragment implements
     @Override
     public void onStart() {
         super.onStart();
-        if (m_googleApiClient != null) {
-            m_googleApiClient.connect();
+        if (m_fusedClient != null) {
+            // FusedLocationProviderClient needs no connection, updates start in onResume.
+            addMsgToDetailRow(s_colorMsg, "GPS Started");
         }
     }
 
@@ -371,9 +394,6 @@ public class GpsFragment extends DevFragment implements
     public void onStop() {
         super.onStop();
         Log.d(TAG, "disconnect");
-        if (m_googleApiClient != null) {
-            m_googleApiClient.disconnect();
-        }
     }
 
     @Override
@@ -393,48 +413,38 @@ public class GpsFragment extends DevFragment implements
             s_gpsTone = item.isChecked();
         } else if (id == R.id.gps_fast_accurate) {
             if (m_locationRequest != null) {
-                m_locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
-                m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
-                m_locationRequest.setSmallestDisplacement(0);
+                m_locationRequest = buildLocationRequest(Priority.PRIORITY_HIGH_ACCURACY, GPS_FASTEST_INTERVAL, 0);
                 addMsgToDetailRow(s_colorMsg, "1sec 0 miles HighPwr");
                 startLocationUpdates();
             }
         } else if (id == R.id.gps_fast_accurate_one_mile) {
             if (m_locationRequest != null) {
-                m_locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY);
-                m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
-                m_locationRequest.setSmallestDisplacement(1609.0f);  // 1 mile = 1609 km
+                m_locationRequest = buildLocationRequest(Priority.PRIORITY_HIGH_ACCURACY, GPS_FASTEST_INTERVAL, 1609.0f);  // 1 mile = 1609 km
                 addMsgToDetailRow(s_colorMsg, "1sec 1 mile HighPwr");
                 startLocationUpdates();
             }
         } else if (id == R.id.gps_fast_balanced) {
             if (m_locationRequest != null) {
-                m_locationRequest.setPriority(LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY);
-                m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
-                m_locationRequest.setSmallestDisplacement(0);
+                m_locationRequest = buildLocationRequest(Priority.PRIORITY_BALANCED_POWER_ACCURACY, GPS_FASTEST_INTERVAL, 0);
                 addMsgToDetailRow(s_colorMsg, "1sec 0 miles Balanced");
                 startLocationUpdates();
             }
         } else if (id == R.id.gps_fast_balanced_one_mile) {
             if (m_locationRequest != null) {
-                m_locationRequest.setPriority(LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY);
-                m_locationRequest.setFastestInterval(GPS_FASTEST_INTERVAL);
-                m_locationRequest.setSmallestDisplacement(1609.0f);  // 1 mile = 1609 km
+                m_locationRequest = buildLocationRequest(Priority.PRIORITY_BALANCED_POWER_ACCURACY, GPS_FASTEST_INTERVAL, 1609.0f);  // 1 mile = 1609 km
                 addMsgToDetailRow(s_colorMsg, "1sec 1 miles Balanced");
                 startLocationUpdates();
             }
         } else if (id == R.id.gps_slow_balanced_one_mile) {
             if (m_locationRequest != null) {
-                m_locationRequest.setPriority(LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY);
-                m_locationRequest.setFastestInterval(GPS_SLOW_INTERVAL);
-                m_locationRequest.setSmallestDisplacement(1609.0f);  // 1 mile = 1609 km
+                m_locationRequest = buildLocationRequest(Priority.PRIORITY_BALANCED_POWER_ACCURACY, GPS_SLOW_INTERVAL, 1609.0f);  // 1 mile = 1609 km
                 addMsgToDetailRow(s_colorMsg, "5min 1 miles Balanced");
                 startLocationUpdates();
             }
         }
 
         item.setChecked(true);
-        return super.onOptionsItemSelected(item);
+        return false;   // Not consumed, same as Fragment.onOptionsItemSelected()
     }
 
     @Override
@@ -451,65 +461,18 @@ public class GpsFragment extends DevFragment implements
         updateDetailRows();
     }
 
-    GpsStatus gpsStatus = null;
-
     // ============================================================================================
-    //  GpsStatus.Listener
-    @Override
-    public void onGpsStatusChanged(int event) {
+    //  GnssStatus events, see addGpsListener()
+    private void onGnssEvent(String msg) {
         if (getActivity() != null) {
-            final LocationManager locMgr = getServiceSafe(Context.LOCATION_SERVICE);
-
-            try {
-                gpsStatus = locMgr.getGpsStatus(gpsStatus);
-                String msg = "";
-                switch (event) {
-                    case GpsStatus.GPS_EVENT_STARTED:
-                        msg = "GPS event started";
-                        break;
-                    case GpsStatus.GPS_EVENT_STOPPED:
-                        msg = "GPS event stopped";
-                        break;
-                    case GpsStatus.GPS_EVENT_FIRST_FIX:
-                        msg = "GPS first fix";
-                        break;
-                    case GpsStatus.GPS_EVENT_SATELLITE_STATUS:
-                        // msg = "GPS sat status";
-                        break;
-                }
-
-                if (!TextUtils.isEmpty(msg)) {
-                    addMsgToDetailRow(s_colorGps, msg);
-                    GpsItem gpsItem = m_lastUpdates.get(STATUS_CB);
-                    if (gpsItem != null) {
-                        gpsItem.set(System.currentTimeMillis(), msg);
-                        listChanged();
-                    }
-                }
-                showProviders();
-            } catch (SecurityException ex) {
-                Log.e(TAG, ex.toString());
+            addMsgToDetailRow(s_colorGps, msg);
+            GpsItem gpsItem = m_lastUpdates.get(STATUS_CB);
+            if (gpsItem != null) {
+                gpsItem.set(System.currentTimeMillis(), msg);
+                listChanged();
             }
+            showProviders();
         }
-    }
-
-    // ============================================================================================
-    // GoogleApiClient.ConnectionCallbacks
-    @Override
-    public void onConnected(Bundle bundle) {
-        startLocationUpdates();
-        addMsgToDetailRow(s_colorMsg, "GPS Started");
-    }
-
-    @Override
-    public void onConnectionSuspended(int i) {
-        addMsgToDetailRow(s_colorMsg, "GPS suspended");
-    }
-
-    @Override
-    public void onConnectionFailed(@NonNull ConnectionResult connectionResult) {
-        Ui.ToastBig(this.requireActivity(), "GPS error\n" + connectionResult.describeContents());
-        addMsgToDetailRow(s_colorMsg, "GPS error");
     }
 
     private static boolean isLocDup(Location loc1, Location loc2) {
@@ -573,6 +536,8 @@ public class GpsFragment extends DevFragment implements
         }
     }
 
+    // Only called on API < 29, must keep since interface method is abstract before API 30.
+    @SuppressWarnings("deprecation")
     @Override
     public void onStatusChanged(String provider, int status, Bundle extras) {
         addMsgToDetailRow(s_colorMsg, "Provider " + provider + " status changed " + status);
@@ -610,12 +575,12 @@ public class GpsFragment extends DevFragment implements
         checkPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
         if (ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) {
-            boolean useLocationMgr = m_googleApiClient == null    // No Play services, no fused provider
-                    || (m_gpsCb.isChecked() && m_locationRequest.getPriority() == LocationRequest.PRIORITY_HIGH_ACCURACY);
+            boolean useLocationMgr = m_fusedClient == null    // No Play services, no fused provider
+                    || (m_gpsCb.isChecked() && m_locationRequest.getPriority() == Priority.PRIORITY_HIGH_ACCURACY);
             if (useLocationMgr) {
                 try {
                     m_locMgr.requestLocationUpdates(LocationManager.GPS_PROVIDER,
-                            m_locationRequest.getFastestInterval(), m_locationRequest.getSmallestDisplacement(), this);
+                            m_locationRequest.getMinUpdateIntervalMillis(), m_locationRequest.getMinUpdateDistanceMeters(), this);
                     addMsgToDetailRow(s_colorMsg, "GPS request made");
                 } catch (Exception ex) {
                     String errMsg = "Unable to access gps\n" + ex.getMessage() + "\n" + ex.getCause();
@@ -624,8 +589,7 @@ public class GpsFragment extends DevFragment implements
                 }
             } else {
                 try {
-                    Task<Void> task = LocationServices.getFusedLocationProviderClient(requireContext())
-                            .requestLocationUpdates(m_locationRequest, m_fuseCallback, Looper.getMainLooper());
+                    Task<Void> task = m_fusedClient.requestLocationUpdates(m_locationRequest, m_fuseCallback, Looper.getMainLooper());
 
                     if (task.getException() != null)
                         addMsgToDetailRow(s_colorMsg, "FUSE request exception=" + task.getException().toString());
@@ -670,13 +634,13 @@ public class GpsFragment extends DevFragment implements
                     || ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION)
                     == PackageManager.PERMISSION_GRANTED) {
                 try {
-                    LocationProvider provider = m_locMgr.getProvider(providerName);
-                    if (null != provider) {
+                    int[] accPwr = getProviderAccuracyPower(m_locMgr, providerName);
+                    if (null != accPwr) {
                         int color = getProviderColor(providerName);
                         String msg = String.format("%-10s %3s Accuracy:%d Pwr:%d",
                                 providerName,
                                 (m_locMgr.isProviderEnabled(providerName) ? "On" : "Off"),
-                                provider.getAccuracy(), provider.getPowerRequirement());
+                                accPwr[0], accPwr[1]);
                         itemList.add(new GpsItem(s_noTime, msg, color));
                     }
                 } catch (SecurityException ex) {
@@ -767,6 +731,10 @@ public class GpsFragment extends DevFragment implements
         if (m_locMgr != null) {
             m_locMgr.removeUpdates(this);
         }
+        removeGpsListener();
+        if (m_fusedClient != null) {
+            m_fusedClient.removeLocationUpdates(m_fuseCallback);
+        }
     }
 
     private static final int PLAY_STATUS_UNKNOWN = -1;
@@ -848,8 +816,24 @@ public class GpsFragment extends DevFragment implements
     }
 
     /**
-     * Get address by Geocoder using play services.
+     * @return {accuracy, power} of location provider or null if unknown. Values match
+     * the legacy LocationProvider / Criteria constants.
      */
+    @SuppressWarnings("deprecation")
+    public static int[] getProviderAccuracyPower(LocationManager locMgr, String providerName) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ProviderProperties props = locMgr.getProviderProperties(providerName);
+            return (props == null) ? null : new int[] { props.getAccuracy(), props.getPowerUsage() };
+        }
+        LocationProvider provider = locMgr.getProvider(providerName);
+        return (provider == null) ? null : new int[] { provider.getAccuracy(), provider.getPowerRequirement() };
+    }
+
+    /**
+     * Get address by Geocoder using play services.
+     * Synchronous call (deprecated in API 33), caller expects blocking result.
+     */
+    @SuppressWarnings("deprecation")
     public static Address getGeocoderAddress(Context context, double latitude, double longitude) {
         Geocoder gc = new Geocoder(context, Locale.getDefault());
         int failedAttempts = 0;

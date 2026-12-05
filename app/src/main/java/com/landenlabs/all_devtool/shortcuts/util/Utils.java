@@ -254,6 +254,7 @@ public class Utils {
     /**
      * @return DisplayMetrics
      */
+    @SuppressWarnings("deprecation")    // Display.getMetrics, WindowMetrics has no density / dpi values
     public static DisplayMetrics getDisplayMetrics(Context context) {
         DisplayMetrics dm = new DisplayMetrics();
         WindowManager winMgr = SysUtils.getServiceSafe(context, Context.WINDOW_SERVICE);

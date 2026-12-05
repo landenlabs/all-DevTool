@@ -33,6 +33,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Adapter;
@@ -55,12 +56,11 @@ public class Ui {
 
     @SuppressWarnings("unchecked")
     public static <E extends View> E viewById(View rootView, int id) {
-        return (E) rootView.findViewById(id);
+        return rootView.findViewById(id);
     }
 
     public static <E extends View> E viewById(FragmentActivity fact, int id) {
-        //noinspection unchecked
-        return (E) fact.findViewById(id);
+        return fact.findViewById(id);
     }
 
     public static void ToastBig(Activity activity, String str) {
@@ -73,8 +73,17 @@ public class Ui {
         Toast toast = new Toast(activity);
         toast.setGravity(Gravity.CENTER_VERTICAL, 0, 0);
         toast.setDuration(Toast.LENGTH_LONG);
-        toast.setView(layout);
+        setToastView(toast, layout);
         toast.show();
+    }
+
+    /**
+     * Custom toast view, deprecated in API 30 (blocked only when app is in background).
+     * No replacement keeps the large centered toast, so keep it.
+     */
+    @SuppressWarnings("deprecation")
+    private static void setToastView(Toast toast, View layout) {
+        toast.setView(layout);
     }
 
     private static WeakReference<AlertDialog> s_lastMessageDialog;
@@ -226,7 +235,8 @@ public class Ui {
         webView.setMinimumHeight(128 * 2);
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String url = request.getUrl().toString();
                 if (url.startsWith("mailto:")) {
                     MailTo mt = MailTo.parse(url);
                     context.startActivity(newEmailIntent(context, mt.getTo(), mt.getSubject(), mt.getBody(), mt.getCc()));

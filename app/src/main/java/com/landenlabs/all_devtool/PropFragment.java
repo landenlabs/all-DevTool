@@ -133,7 +133,7 @@ public class PropFragment extends DevFragment {
                 m_titleTime.setText("");
                 m_titleTime.setHint("enter search text");
                 InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
-                imm.showSoftInput(m_titleTime, InputMethodManager.SHOW_IMPLICIT);
+                imm.showSoftInput(m_titleTime, 0);
             }
         });
 
@@ -146,7 +146,7 @@ public class PropFragment extends DevFragment {
                 {
                     InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
                     // imm.showSoftInput(m_titleTime, InputMethodManager.HIDE_IMPLICIT_ONLY);
-                    imm.toggleSoftInput(0, 0);
+                    imm.hideSoftInputFromWindow(edView.getWindowToken(), 0);
 
                     Toast.makeText(getContext(), "Searching...", Toast.LENGTH_SHORT).show();
                     m_filter = edView.getText().toString();

@@ -170,7 +170,6 @@ public abstract class DevFragment extends Fragment {
     }
 
     // ============================================================================================
-    protected static final int MY_PERMISSIONS_REQUEST = 27;
 
     /** @return true if any requested permission was granted. */
     protected static boolean anyGranted(@NonNull int[] grantResults) {
@@ -182,13 +181,20 @@ public abstract class DevFragment extends Fragment {
         return false;
     }
 
+    /**
+     * Runtime permission result, forwarded to the current page by DevToolActivity.
+     * Replaces deprecated Fragment.onRequestPermissionsResult().
+     */
+    public void onPermissionsResult(@NonNull String[] permissions, @NonNull int[] grantResults) {
+    }
+
     protected boolean checkPermissions(String... needPermissions) {
         return checkPermissions(requireActivity(), needPermissions);
     }
 
     /**
      * Request any missing runtime permissions. Result is delivered to the current page's
-     * {@link #onRequestPermissionsResult(int, String[], int[])} by DevToolActivity.
+     * {@link #onPermissionsResult(String[], int[])} by DevToolActivity.
      *
      * @return true if all permissions are already granted.
      */

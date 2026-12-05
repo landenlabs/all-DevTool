@@ -241,8 +241,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
-            @NonNull int[] grantResults) {
+    public void onPermissionsResult(@NonNull String[] permissions, @NonNull int[] grantResults) {
         m_writeDenied = !anyGranted(grantResults);
         updateList(true);
     }
@@ -297,12 +296,7 @@ public class DiskFragment extends DevFragment implements View.OnClickListener {
         try {
             addFile("getDataDir", requireActivity().getApplicationContext().getDataDir());
 
-            try {
-                //noinspection deprecation
-                addFile("getDir(null)",
-                        requireContext().getDir(null, Context.MODE_WORLD_READABLE));
-            } catch (Exception ignored) {
-            }
+            // Removed getDir(null, MODE_WORLD_READABLE), always throws SecurityException on API 24+.
 
             try {
                 addFile("getFilesDir", requireActivity().getFilesDir());

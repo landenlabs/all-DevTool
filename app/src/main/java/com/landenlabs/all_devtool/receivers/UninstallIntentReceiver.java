@@ -27,8 +27,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
 
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
-
 import com.landenlabs.all_devtool.shortcuts.util.LLog;
 
 /**
@@ -85,6 +83,8 @@ public class UninstallIntentReceiver extends BroadcastReceiver {
     private void sendMessage(Context context, String packageName) {
         Intent intent = new Intent(MSG_PACKAGE_UNINSTALLED);
         intent.putExtra("package", packageName);
-        LocalBroadcastManager.getInstance(context).sendBroadcast(intent);
+        // App-private broadcast, PackageFragment registers with RECEIVER_NOT_EXPORTED.
+        intent.setPackage(context.getPackageName());
+        context.sendBroadcast(intent);
     }
 }

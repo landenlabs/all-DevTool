@@ -31,7 +31,6 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationManager;
-import android.app.ProgressDialog;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.BroadcastReceiver;
@@ -43,14 +42,12 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.PackageStats;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.content.pm.Signature;
-import android.content.res.AssetManager;
-import android.content.res.Configuration;
+import android.content.pm.SigningInfo;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -58,10 +55,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.provider.MediaStore;
 import android.text.TextUtils;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.Pair;
 import android.view.KeyEvent;
@@ -84,6 +81,9 @@ import android.widget.ExpandableListView;
 import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.ProgressBar;
+import android.widget.LinearLayout;
+import android.view.Gravity;
 import android.widget.Toast;
 import android.widget.ToggleButton;
 
@@ -91,7 +91,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.core.content.pm.PackageInfoCompat;
 
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
@@ -140,7 +140,7 @@ public class PackageFragment extends DevFragment
     List<AppWidgetProviderInfo> widgetProviderInfos;
 
     ToggleButton m_pkgLoadBtn;
-    ProgressDialog m_progress;
+    AlertDialog m_progress;
     final Date m_date = new Date();
 
     static final String m_regPermissionsStr = "RegPermissions";
@@ -179,7 +179,7 @@ public class PackageFragment extends DevFragment
 
     static final int MSG_UPDATE_DONE = 1;
     static final int MSG_SORT_LIST = 2;
-    private final Handler m_handler = new Handler() {
+    private final Handler m_handler = new Handler(Looper.getMainLooper()) {
 
         public void handleMessage(Message msg) {
 
@@ -200,7 +200,7 @@ public class PackageFragment extends DevFragment
 
                     updatePkgTitle();
 
-                    m_progress.hide();
+                    m_progress.dismiss();
                     m_pkgLoadBtn.setVisibility(View.GONE);
                     // m_pkgUninstallBtn.setEnabled(m_list.size() > 0);
                     // Fall into sort
@@ -362,10 +362,9 @@ public class PackageFragment extends DevFragment
 
         // <uses-permission android:name="android.permission.VIBRATE" />
 
+        notificationBuilder.setDefaults(Notification.DEFAULT_VIBRATE
+                | Notification.DEFAULT_SOUND | Notification.DEFAULT_LIGHTS);
         Notification note = notificationBuilder.build();
-        note.defaults |= Notification.DEFAULT_VIBRATE;
-        note.defaults |= Notification.DEFAULT_SOUND;
-        note.defaults |= Notification.DEFAULT_LIGHTS;
 
         getNotificationMgr().notify(0 /* ID of notification */, note);
     }
@@ -579,7 +578,7 @@ public class PackageFragment extends DevFragment
                         ContextCompat.RECEIVER_NOT_EXPORTED);
 
         ContextCompat.registerReceiver(requireContext(), mMessageReceiver,
-                new IntentFilter(Intent.ACTION_UNINSTALL_PACKAGE), ContextCompat.RECEIVER_NOT_EXPORTED);
+                new IntentFilter(getUninstallAction()), ContextCompat.RECEIVER_NOT_EXPORTED);
         ContextCompat.registerReceiver(requireContext(), mMessageReceiver,
                 new IntentFilter(Intent.ACTION_PACKAGE_FULLY_REMOVED), ContextCompat.RECEIVER_NOT_EXPORTED);
         ContextCompat.registerReceiver(requireContext(), mMessageReceiver,
@@ -602,8 +601,8 @@ public class PackageFragment extends DevFragment
     public void onDestroyView() {
         super.onDestroyView();
 
-        // Unregister since the activity is not visible
-        LocalBroadcastManager.getInstance(requireContext()).unregisterReceiver(mMessageReceiver);
+        // Unregister since the activity is not visible (removes all filters registered in onCreateView)
+        requireContext().unregisterReceiver(mMessageReceiver);
     }
 
     @Override
@@ -680,7 +679,7 @@ public class PackageFragment extends DevFragment
             m_loadSpinner.setSelection(m_show);
             // updateList();
         }
-        return super.onOptionsItemSelected(item);
+        return false;   // Not consumed, same as Fragment.onOptionsItemSelected()
     }
 
 
@@ -1156,6 +1155,32 @@ public class PackageFragment extends DevFragment
     }
 
 
+    /** ACTION_UNINSTALL_PACKAGE deprecated in API 29, filter kept as before. */
+    @SuppressWarnings("deprecation")
+    private static String getUninstallAction() {
+        return Intent.ACTION_UNINSTALL_PACKAGE;
+    }
+
+    /**
+     * Indeterminate spinner dialog, replaces deprecated ProgressDialog.STYLE_SPINNER.
+     */
+    private static AlertDialog createProgressDialog(Context context, String message) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int pad = Math.round(24 * density);
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.HORIZONTAL);
+        layout.setGravity(Gravity.CENTER_VERTICAL);
+        layout.setPadding(pad, pad, pad, pad);
+        ProgressBar progressBar = new ProgressBar(context);
+        progressBar.setIndeterminate(true);
+        layout.addView(progressBar);
+        TextView textView = new TextView(context);
+        textView.setText(message);
+        textView.setPadding(pad, 0, 0, 0);
+        layout.addView(textView);
+        return new AlertDialog.Builder(context).setView(layout).create();
+    }
+
     /**
      * Update Package list, show progress indicator while loading in background.
      */
@@ -1165,10 +1190,10 @@ public class PackageFragment extends DevFragment
         s_rowColor1 = s_rowColor2;
         s_rowColor2 = color;
 
-        m_progress = new ProgressDialog(m_listView.getContext());
-        m_progress.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-        m_progress.setIndeterminate(true);
-        m_progress.setMessage("Loading...");
+        if (m_progress != null) {
+            m_progress.dismiss();
+        }
+        m_progress = createProgressDialog(m_listView.getContext(), "Loading...");
         m_progress.show();
 
         m_pkgUninstallBtn.setEnabled((updateCheckCnt() > 0));
@@ -1335,7 +1360,7 @@ public class PackageFragment extends DevFragment
                     try {
                         packInfo = pm.getPackageInfo(pkgName, 0);
                         addList(pkgList, "Version", packInfo.versionName);
-                        addList(pkgList, "VerCode", String.valueOf(packInfo.versionCode));
+                        addList(pkgList, "VerCode", String.valueOf(PackageInfoCompat.getLongVersionCode(packInfo)));
                         CharSequence descCS = packInfo.applicationInfo.loadDescription(pm);
                         if (descCS != null && descCS.length() > 0) {
                             addList(pkgList, "Desc", descCS.toString());
@@ -1415,8 +1440,7 @@ public class PackageFragment extends DevFragment
         // int orderCnt = 0;
         for (int i = 0; i < packages.size(); i++) {
             packInfo = packages.get(i);
-            nPref = getPackageMgr().getPreferredActivities(filters,
-                    activities, packInfo.packageName);
+            nPref = getPreferredActivities(filters, activities, packInfo.packageName);
             nFilters = filters.size();
             nActivities = activities.size();
             if (nPref > 0 || nFilters > 0 || nActivities > 0) {
@@ -1611,8 +1635,24 @@ public class PackageFragment extends DevFragment
         return pkgMain;
     }
 
-    interface IPackageStatsObserver1 {
-        void onGetStatsCompleted(PackageStats pStats, boolean succeeded);
+    /**
+     * Deprecated in API 35 without a public replacement.
+     */
+    @SuppressWarnings("deprecation")
+    private int getPreferredActivities(List<IntentFilter> outFilters, List<ComponentName> outActivities, String pkgName) {
+        return getPackageMgr().getPreferredActivities(outFilters, outActivities, pkgName);
+    }
+
+    /**
+     * @return package signers, needs GET_SIGNING_CERTIFICATES (API 28+) or GET_SIGNATURES flag.
+     */
+    @SuppressWarnings("deprecation")
+    private static Signature[] getSignatures(PackageInfo packInfo) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            SigningInfo signingInfo = packInfo.signingInfo;
+            return (signingInfo == null) ? null : signingInfo.getApkContentsSigners();
+        }
+        return packInfo.signatures;
     }
 
     @SuppressWarnings({"SingleStatementInBlock", "ConstantConditions", "ConstantIfStatement",
@@ -1633,7 +1673,7 @@ public class PackageFragment extends DevFragment
         long pkgSize = 0;
 
         addList(pkgList, "Version", packInfo.versionName);
-        addList(pkgList, "VerCode", String.valueOf(packInfo.versionCode));
+        addList(pkgList, "VerCode", String.valueOf(PackageInfoCompat.getLongVersionCode(packInfo)));
         CharSequence descCS = packInfo.applicationInfo.loadDescription(getPackageMgr());
         if (descCS != null && descCS.length() > 0) {
             addList(pkgList, "Desc", descCS.toString());
@@ -1702,7 +1742,7 @@ public class PackageFragment extends DevFragment
         StringBuilder flagStr = new StringBuilder();
         if ((packInfo.applicationInfo.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
             flagStr.append(" Debug ");
-        if ((packInfo.applicationInfo.flags & ApplicationInfo.FLAG_IS_GAME) != 0)
+        if (packInfo.applicationInfo.category == ApplicationInfo.CATEGORY_GAME)
             flagStr.append(" Game ");
         if ((packInfo.applicationInfo.flags & ApplicationInfo.FLAG_ALLOW_BACKUP) != 0)
             flagStr.append(" AllowBackup ");
@@ -1715,9 +1755,10 @@ public class PackageFragment extends DevFragment
             addList(pkgList, "Flags", flagStr.toString());
         }
 
-        if (packInfo.signatures != null) {
+        Signature[] pkgSignatures = getSignatures(packInfo);
+        if (pkgSignatures != null) {
             StringBuilder signatures = new StringBuilder();
-            for (Signature sig : packInfo.signatures) {
+            for (Signature sig : pkgSignatures) {
                 signatures.append(" ").append(sig);
             }
             addList(pkgList, "Signature", signatures.toString());
@@ -1751,9 +1792,9 @@ public class PackageFragment extends DevFragment
             m_workList = new ArrayList<>();
 
             // PackageManager.GET_SIGNATURES | PackageManager.GET_PERMISSIONS | PackageManager.GET_PROVIDERS;
+            // GET_INTENT_FILTERS removed, deprecated and never implemented by PackageManager.
             int flags1 = PackageManager.GET_META_DATA
-                    | PackageManager.GET_SHARED_LIBRARY_FILES
-                    | PackageManager.GET_INTENT_FILTERS;
+                    | PackageManager.GET_SHARED_LIBRARY_FILES;
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                 flags1 |= PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS;
             }
@@ -1927,7 +1968,7 @@ public class PackageFragment extends DevFragment
 
                         List< IntentFilter > outFilters = new ArrayList<>();
                         List < ComponentName > outActivities  = new ArrayList<>();
-                        int num = getPackageMgr().getPreferredActivities(outFilters, outActivities, packInfo.packageName);
+                        int num = getPreferredActivities(outFilters, outActivities, packInfo.packageName);
                         if (num > 0) {
                             addList(pkgList, "Preferred #", String.valueOf(num));
                         }
@@ -1954,13 +1995,8 @@ public class PackageFragment extends DevFragment
     String  getResourceName(PackageInfo packInfo, int resId ) throws PackageManager.NameNotFoundException {
         String resName = "";
         if (resId != 0) {
-            AssetManager assetMgr = this.requireActivity()
-                    .createPackageContext(packInfo.packageName, 0).getAssets();
-            Resources res;
-            Configuration config = new Configuration();
-            DisplayMetrics metrics = Utils.getDisplayMetrics(GlobalInfo.s_globalInfo.mainFragActivity);
-
-            res = new Resources(assetMgr, metrics, config);
+            Resources res = this.requireActivity()
+                    .createPackageContext(packInfo.packageName, 0).getResources();
             resName = res.getResourceName(resId);
             if (resName.length() > 30)
                 resName = resName.substring(resName.length() - 30);

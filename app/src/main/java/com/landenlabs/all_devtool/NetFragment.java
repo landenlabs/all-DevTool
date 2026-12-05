@@ -43,6 +43,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -53,7 +54,6 @@ import android.net.DhcpInfo;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.NetworkInfo;
 import android.net.ProxyInfo;
 import android.net.RouteInfo;
 import android.net.wifi.ScanResult;
@@ -66,7 +66,6 @@ import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.telephony.CellInfo;
-import android.telephony.CellInfoCdma;
 import android.telephony.CellInfoGsm;
 import android.telephony.CellInfoLte;
 import android.telephony.CellInfoWcdma;
@@ -97,6 +96,7 @@ import com.landenlabs.all_devtool.shortcuts.util.ListInfoAdapter;
 import com.landenlabs.all_devtool.shortcuts.util.SearchList;
 import com.landenlabs.all_devtool.shortcuts.util.Ui;
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
+import com.landenlabs.all_devtool.shortcuts.util.WifiCompat;
 
 import java.math.BigInteger;
 import java.net.Inet4Address;
@@ -107,7 +107,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -170,6 +169,66 @@ public class NetFragment extends DevFragment {
     NetBroadcastReceiver mNetBroadcastReceiver;
 
     // ---------------------------------------------------------------------------------------------
+    // Legacy telephony / connectivity helpers. Deprecated APIs kept on purpose, they report
+    // info (CDMA cells, line number, all networks) which has no direct replacement.
+
+    @SuppressWarnings("deprecation")
+    private static boolean isCdmaPhone(int phoneType) {
+        return phoneType == TelephonyManager.PHONE_TYPE_CDMA;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isCdmaCell(CellInfo cellInfo) {
+        return cellInfo instanceof android.telephony.CellInfoCdma;
+    }
+
+    /** @return {id, msg} for CDMA cell, see isCdmaCell() */
+    @SuppressWarnings("deprecation")
+    private static String[] formatCdmaCell(CellInfo cellInfo) {
+        android.telephony.CellInfoCdma cellitem = (android.telephony.CellInfoCdma) cellInfo;
+        int dbm = cellitem.getCellSignalStrength().getDbm();
+        int asu = cellitem.getCellSignalStrength().getAsuLevel();
+        int level = cellitem.getCellSignalStrength().getLevel();
+        String msg = String.format("Db=%d, Asu=%d Level(0..4)=%d", dbm, asu, level);
+        String id = String.format("Cdma Nid=%d Sid=%d",
+                cellitem.getCellIdentity().getNetworkId(),
+                cellitem.getCellIdentity().getSystemId());
+        return new String[] { id, msg };
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int getCdmaLevel(CellInfo cellInfo) {
+        return ((android.telephony.CellInfoCdma) cellInfo).getCellSignalStrength().getLevel();
+    }
+
+    @SuppressLint("MissingPermission")
+    @SuppressWarnings("deprecation")
+    private static int getCallState(TelephonyManager telephonyManager) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return telephonyManager.getCallStateForSubscription();
+        }
+        return telephonyManager.getCallState();
+    }
+
+    /**
+     * SubscriptionManager.getPhoneNumber (API 33) needs READ_PHONE_NUMBERS only,
+     * keep deprecated call which also accepts READ_PHONE_STATE.
+     */
+    @SuppressLint({"MissingPermission", "HardwareIds"})
+    @SuppressWarnings("deprecation")
+    private static String getLine1Number(TelephonyManager telephonyManager) {
+        return telephonyManager.getLine1Number();
+    }
+
+    /** Deprecated API 31, replacement is NetworkCallback which does not provide a snapshot. */
+    @SuppressWarnings("deprecation")
+    private static Network[] getAllNetworks(ConnectivityManager connMgr) {
+        return connMgr.getAllNetworks();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Deprecated CDMA / iDEN types kept so older devices still report a readable name.
+    @SuppressWarnings("deprecation")
     String getNetworkTypeName(int type) {
 
         switch (type) {
@@ -253,7 +312,7 @@ public class NetFragment extends DevFragment {
                 m_titleTime.setText("");
                 m_titleTime.setHint("enter search text");
                 InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
-                imm.showSoftInput(m_titleTime, InputMethodManager.SHOW_IMPLICIT);
+                imm.showSoftInput(m_titleTime, 0);
             }
         });
 
@@ -266,7 +325,7 @@ public class NetFragment extends DevFragment {
                 {
                     InputMethodManager imm = getServiceSafe(Context.INPUT_METHOD_SERVICE);
                     // imm.showSoftInput(m_titleTime, InputMethodManager.HIDE_IMPLICIT_ONLY);
-                    imm.toggleSoftInput(0, 0);
+                    imm.hideSoftInputFromWindow(edView.getWindowToken(), 0);
 
                     Toast.makeText(getContext(), "Searching...", Toast.LENGTH_SHORT).show();
                     m_filter = edView.getText().toString();
@@ -416,10 +475,10 @@ public class NetFragment extends DevFragment {
                 //[not allowed] cellListStr.put("Meid", telephonyManager.getMeid());        // api 26
             }
 
-            cellListStr.put("Call State", String.valueOf(telephonyManager.getCallState()));
+            cellListStr.put("Call State", String.valueOf(getCallState(telephonyManager)));
             cellListStr.put("Soft Ver", telephonyManager.getDeviceSoftwareVersion());
             cellListStr.put("Grp Id Level", telephonyManager.getGroupIdLevel1());   // api 18
-            cellListStr.put("Line1 Num", telephonyManager.getLine1Number());
+            cellListStr.put("Line1 Num", getLine1Number(telephonyManager));
 
             cellListStr.put("Agent", telephonyManager.getMmsUserAgent());       // api 19
             //[not allowed]  cellListStr.put("Subscriber", telephonyManager.getSubscriberId());
@@ -443,7 +502,7 @@ public class NetFragment extends DevFragment {
             int phoneTypeInt = telephonyManager.getPhoneType();
             String phoneType = "Unknown";
             phoneType = phoneTypeInt == TelephonyManager.PHONE_TYPE_GSM ? "gsm" : phoneType;
-            phoneType = phoneTypeInt == TelephonyManager.PHONE_TYPE_CDMA ? "cdma" : phoneType;
+            phoneType = isCdmaPhone(phoneTypeInt) ? "cdma" : phoneType;
             cellListStr.put("Type", phoneType);
 
             for (CellInfo cellinfo : telephonyManager.getAllCellInfo()) {
@@ -484,18 +543,9 @@ public class NetFragment extends DevFragment {
                             cellitem.getCellIdentity().getPci());
                     cellListStr.put(id, msg);
 
-                } else if (cellinfo instanceof  CellInfoCdma) {
-                    CellInfoCdma cellitem = (CellInfoCdma)cellinfo;
-
-                    int dbm = cellitem.getCellSignalStrength().getDbm();
-                    int asu = cellitem.getCellSignalStrength().getAsuLevel();
-                    int level = cellitem.getCellSignalStrength().getLevel();
-
-                    String msg = String.format("Db=%d, Asu=%d Level(0..4)=%d", dbm, asu, level);
-                    String id = String.format("Cdma Nid=%d Sid=%d",
-                            cellitem.getCellIdentity().getNetworkId(),
-                            cellitem.getCellIdentity().getSystemId());
-                    cellListStr.put(id, msg);
+                } else if (isCdmaCell(cellinfo)) {
+                    String[] idMsg = formatCdmaCell(cellinfo);
+                    cellListStr.put(idMsg[0], idMsg[1]);
                 } else if (cellinfo instanceof CellInfoWcdma) {
                     CellInfoWcdma cellitem = (CellInfoWcdma) cellinfo;
 
@@ -521,7 +571,7 @@ public class NetFragment extends DevFragment {
         Map<String, String> netListStr = new LinkedHashMap<>();
         try {
             ConnectivityManager connMgr = getServiceSafe(Context.CONNECTIVITY_SERVICE);
-            if (android.os.Build.VERSION.SDK_INT >= 23) {
+            {   // minSdk 26, legacy NetworkInfo (API < 23) branch removed.
                 final Network activeNet = connMgr.getActiveNetwork();
                 if (activeNet != null) {
                     ProxyInfo proxyInfo =  connMgr.getDefaultProxy();
@@ -529,7 +579,7 @@ public class NetFragment extends DevFragment {
                         netListStr.put("Proxy", proxyInfo.getHost() + ":" + proxyInfo.getPort());
                     }
 
-                    final Network[] allNet = connMgr.getAllNetworks();
+                    final Network[] allNet = getAllNetworks(connMgr);
                     if (allNet.length > 0) {
                         for (Network net : allNet) {
                             putIf(netListStr,  "Connected", "Yes", activeNet.equals(net));
@@ -553,79 +603,6 @@ public class NetFragment extends DevFragment {
                     }
                     addBuild("Network...", netListStr);
                 }
-            } else {
-                final NetworkInfo listInfo = connMgr.getActiveNetworkInfo();
-                if (listInfo != null) {
-                    putIf(netListStr, "Available", "Yes", listInfo.isAvailable());
-                    putIf(netListStr, "Connected", "Yes", listInfo.isConnected());
-                    putIf(netListStr, "Connecting", "Yes", !listInfo.isConnected() && listInfo.isConnectedOrConnecting());
-                    putIf(netListStr, "Roaming", "Yes", listInfo.isRoaming());
-                    putIf(netListStr, "Extra", listInfo.getExtraInfo(), !TextUtils.isEmpty(listInfo.getExtraInfo()));
-                    putIf(netListStr, "WhyFailed", listInfo.getReason(), !TextUtils.isEmpty(listInfo.getReason()));
-                    putIf(netListStr, "Metered", "Avoid heavy use", connMgr.isActiveNetworkMetered());
-
-                    netListStr.put("NetworkType", listInfo.getTypeName());
-                    if (connMgr.getAllNetworkInfo().length > 1) {
-                        netListStr.put("Available Networks:", " ");
-                        for (NetworkInfo netI : connMgr.getAllNetworkInfo()) {
-                            if (netI.isAvailable()) {
-                                String state = netI.isAvailable() ? "Yes" : "No";
-                                if (netI.isConnected())
-                                    state = "Connected";
-                                else if (netI.isConnectedOrConnecting())
-                                    state = "Connecting";
-
-                                netListStr.put("  " + netI.getTypeName(), state);
-                            }
-                        }
-                    }
-
-                    if (connMgr.isActiveNetworkMetered()) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            String howMetered = "";
-                            switch (connMgr.getRestrictBackgroundStatus()) {
-                                case ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED:
-                                    // Background data usage is blocked for this app. Wherever possible,
-                                    // the app should also use less data in the foreground.
-                                    howMetered = "Restrict background";
-                                    break;
-                                case ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED:
-                                    // The app is whitelisted. Wherever possible,
-                                    // the app should use less data in the foreground and background.
-                                    howMetered = "Restrict bg, whitelist";
-                                    break;
-                                case ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED:
-                                    // Data Saver is disabled. Since the device is connected to a
-                                    // metered network, the app should use less data wherever possible.
-                                    howMetered = "Data Saver disabled";
-                                    break;
-                            }
-                            netListStr.put("Metered", howMetered);
-                        }
-                    }
-
-                    if (listInfo.isConnected()) {
-                        try {
-                            for (Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces(); en.hasMoreElements(); ) {
-                                NetworkInterface intf = en.nextElement();
-                                for (Enumeration<InetAddress> enumIpAddr = intf.getInetAddresses(); enumIpAddr.hasMoreElements(); ) {
-                                    InetAddress inetAddress = enumIpAddr.nextElement();
-                                    if (!inetAddress.isLoopbackAddress()) {
-                                        if (inetAddress.getHostAddress() != null) {
-                                            String ipType = (inetAddress instanceof Inet4Address) ? "IPv4" : "IPv6";
-                                            netListStr.put(intf.getName() + " " + ipType, inetAddress.getHostAddress());
-                                        }
-                                        // if (!TextUtils.isEmpty(inetAddress.getHostName()))
-                                        //     listStr.put( "HostName", inetAddress.getHostName());
-                                    }
-                                }
-                            }
-                        } catch (Exception ex) {
-                            LLOG.e("Network ", ex.getMessage());
-                        }
-                    }
-
-                }
             }
         } catch (Exception ex) {
             LLOG.e("Network ", ex.getMessage());
@@ -638,17 +615,17 @@ public class NetFragment extends DevFragment {
         Map<String, String> phoneListStr = new LinkedHashMap<>();
         try {
             phoneListStr.put("Version", telephonyManager.getDeviceSoftwareVersion());
-            phoneListStr.put("Number", telephonyManager.getLine1Number());
+            phoneListStr.put("Number", getLine1Number(telephonyManager));
             phoneListStr.put("Service", telephonyManager.getNetworkOperatorName());
             phoneListStr.put("Roaming", telephonyManager.isNetworkRoaming() ? "Yes" : "No");
-            phoneListStr.put("Type", getNetworkTypeName(telephonyManager.getNetworkType()));
+            phoneListStr.put("Type", getNetworkTypeName(telephonyManager.getDataNetworkType()));
 
             if (telephonyManager.getAllCellInfo() != null) {
                 for (CellInfo cellInfo : telephonyManager.getAllCellInfo()) {
                     String cellName = cellInfo.getClass().getSimpleName();
                     int level = 0;
-                    if (cellInfo instanceof CellInfoCdma) {
-                        level = ((CellInfoCdma) cellInfo).getCellSignalStrength().getLevel();
+                    if (isCdmaCell(cellInfo)) {
+                        level = getCdmaLevel(cellInfo);
                     } else if (cellInfo instanceof CellInfoGsm) {
                         level = ((CellInfoGsm) cellInfo).getCellSignalStrength().getLevel();
                     } else if (cellInfo instanceof CellInfoLte) {
@@ -678,7 +655,8 @@ public class NetFragment extends DevFragment {
         // --------------- Bluetooth Services (API18) -------------
         Map<String, String> btListStr = new LinkedHashMap<>();
         try {
-            BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+            BluetoothManager bluetoothManager = getServiceSafe(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter bluetoothAdapter = bluetoothManager.getAdapter();
             if (bluetoothAdapter != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.BLUETOOTH_CONNECT)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -730,13 +708,13 @@ public class NetFragment extends DevFragment {
             if (wifiMgr.getScanResults() == null || wifiMgr.getScanResults().isEmpty() ) {
                 // checkPermissions(Manifest.permission.ACCESS_COARSE_LOCATION);
                 checkPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
-                wifiMgr.startScan();
+                WifiCompat.startScan(wifiMgr);
             }
 
             String wifiKey = "Wifi...";
             Map<String, String> wifiListStr = new LinkedHashMap<>();
             try {
-                DhcpInfo dhcpInfo = wifiMgr.getDhcpInfo();
+                DhcpInfo dhcpInfo = WifiCompat.getDhcpInfo(wifiMgr);
 
                 // java.net.InetAddress.
                 wifiListStr.put("DNS1", formatIp(dhcpInfo.dns1));
@@ -747,14 +725,14 @@ public class NetFragment extends DevFragment {
                 wifiListStr.put("Server IP", formatIp(dhcpInfo.serverAddress));
                 wifiListStr.put("Lease Time(sec)", String.valueOf(dhcpInfo.leaseDuration));
 
-                WifiInfo wifiInfo = wifiMgr.getConnectionInfo();
+                WifiInfo wifiInfo = WifiCompat.getConnectionInfo(wifiMgr);
                 if (wifiInfo != null) {
                     wifiListStr.put( "SSID", wifiInfo.getSSID());
                     wifiListStr.put("LinkSpeed Mbps", String.valueOf(wifiInfo.getLinkSpeed()));
                     wifiKey = String.format("Wifi %s %,dMB ", wifiInfo.getSSID(), wifiInfo.getLinkSpeed());
 
                     int numberOfLevels = 10;
-                    int level = WifiManager.calculateSignalLevel(wifiInfo.getRssi(), numberOfLevels + 1);
+                    int level = WifiCompat.calculateSignalLevel(wifiInfo.getRssi(), numberOfLevels + 1);
                     wifiListStr.put("Signal%", String.valueOf(100 * level / numberOfLevels));
                     if (Build.VERSION.SDK_INT >= 23) {
                         wifiListStr.put("MAC", getMacAddr());
@@ -787,10 +765,10 @@ public class NetFragment extends DevFragment {
 
                     for (ScanResult scanResult : listWifi) {
                         Map<String, String> wifiScanListStr = new LinkedHashMap<>();
-                        wifiScanListStr.put("SSID", scanResult.SSID);
+                        wifiScanListStr.put("SSID", WifiCompat.getSsid(scanResult));
                         if (Build.VERSION.SDK_INT >= 23) {
-                            wifiScanListStr.put("  Name", scanResult.operatorFriendlyName.toString());
-                            wifiScanListStr.put("  Venue", scanResult.venueName.toString());
+                            wifiScanListStr.put("  Name", WifiCompat.getOperatorFriendlyName(scanResult).toString());
+                            wifiScanListStr.put("  Venue", WifiCompat.getVenueName(scanResult).toString());
                         }
 
                         //        wifiScanListStr.put("  BSSID ",scanResult.BSSID);
@@ -878,6 +856,8 @@ public class NetFragment extends DevFragment {
     /**
      *
      */
+    // WifiConfiguration APIs deprecated in API 29 (non-system apps get empty list), kept for older devices.
+    @SuppressWarnings("deprecation")
     void addConfigNetworks() {
 
         try {
@@ -948,6 +928,7 @@ public class NetFragment extends DevFragment {
             m_list.add(new ListInfo(name, value));
     }
 
+    @SuppressWarnings("deprecation")
     private void clearNetworks() {
         StringBuilder sb = new StringBuilder();
         final WifiManager wifiMgr = getServiceSafe(Context.WIFI_SERVICE);
@@ -1027,7 +1008,7 @@ public class NetFragment extends DevFragment {
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+    public void onPermissionsResult(@NonNull String[] permissions, @NonNull int[] grantResults) {
         if (anyGranted(grantResults)) {
             updateList();
         }

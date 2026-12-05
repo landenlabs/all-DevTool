@@ -34,6 +34,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.SparseIntArray;
@@ -119,7 +120,7 @@ public class ClockFragment extends DevFragment implements View.OnClickListener  
 
     // ---- Timer ----
     private static final int REFRESH_MSEC = 1000;
-    private final Handler m_handler = new Handler();
+    private final Handler m_handler = new Handler(Looper.getMainLooper());
     private final Runnable m_updateElapsedTimeTask = new Runnable() {
         public void run() {
             updateClock();
@@ -240,7 +241,7 @@ public class ClockFragment extends DevFragment implements View.OnClickListener  
         }
 
         item.setChecked(true);
-        return super.onOptionsItemSelected(item);
+        return false;   // Not consumed, same as Fragment.onOptionsItemSelected()
     }
 
 
@@ -465,12 +466,12 @@ public class ClockFragment extends DevFragment implements View.OnClickListener  
         m_alarmTimePicker.setVisibility(alarmExpander.getTag() != null ? View.VISIBLE : View.GONE);
 
         Calendar calendar = Calendar.getInstance();
-        calendar.set(Calendar.HOUR_OF_DAY, m_alarmTimePicker.getCurrentHour());
-        calendar.set(Calendar.MINUTE, m_alarmTimePicker.getCurrentMinute());
+        calendar.set(Calendar.HOUR_OF_DAY, m_alarmTimePicker.getHour());
+        calendar.set(Calendar.MINUTE, m_alarmTimePicker.getMinute());
         if (isOn && calendar.getTimeInMillis() - System.currentTimeMillis() < TimeUnit.SECONDS.toMillis(60)) {
             // calendar.add(Calendar.SECOND, 60);
-            m_alarmTimePicker.setCurrentHour(calendar.get(Calendar.HOUR));
-            m_alarmTimePicker.setCurrentMinute(calendar.get(Calendar.MINUTE));
+            m_alarmTimePicker.setHour(calendar.get(Calendar.HOUR));
+            m_alarmTimePicker.setMinute(calendar.get(Calendar.MINUTE));
         }
 
     /*

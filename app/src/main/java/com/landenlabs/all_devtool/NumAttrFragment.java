@@ -736,6 +736,8 @@ public class NumAttrFragment extends NumBaseFragment {
         AddToListLevel21();
     }
 
+    // Lists android.R.attr ids, deprecated attributes are shown on purpose.
+    @SuppressWarnings("deprecation")
     void AddToListLevel19() {
         // Api 19
         addNum("apduServiceBanner", android.R.attr.apduServiceBanner);
@@ -792,6 +794,7 @@ public class NumAttrFragment extends NumBaseFragment {
 
     }
 
+    @SuppressWarnings("deprecation")
     void AddToListLevel21() {
         // Api 21
         // TODO - most of these attributes don't have the correct type

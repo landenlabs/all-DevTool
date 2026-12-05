@@ -113,27 +113,7 @@ public class ShortcutUtil {
         shortcutIntent.putExtra(GlobalInfo.STARTUP_FRAG, fragName);
         shortcutIntent.setAction(Intent.ACTION_MAIN);
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            final Intent putShortCutIntent = new Intent();
-            putShortCutIntent.putExtra(Intent.EXTRA_SHORTCUT_INTENT, shortcutIntent);
-            putShortCutIntent.putExtra(Intent.EXTRA_SHORTCUT_NAME, shortcutName);
-
-            // Requires permission
-            //  <uses-permission android:name= "com.android.launcher.permission.UNINSTALL_SHORTCUT"/>
-            putShortCutIntent.setAction("com.android.launcher.action.UNINSTALL_SHORTCUT");
-            fragActivity.sendBroadcast(putShortCutIntent);
-
-            if (makeIt) {
-                // Requires permission
-                //  <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
-                putShortCutIntent.putExtra("duplicate", false);
-                putShortCutIntent.putExtra(Intent.EXTRA_SHORTCUT_ICON_RESOURCE,
-                        Intent.ShortcutIconResource.fromContext(fragActivity, iconResID));
-                putShortCutIntent.setAction("com.android.launcher.action.INSTALL_SHORTCUT");
-                fragActivity.sendBroadcast(putShortCutIntent);
-            }
-
-        } else {
+        {   // minSdk 26, legacy INSTALL_SHORTCUT broadcast (API < 26) removed.
             ShortcutManager shortcutManager = fragActivity.getSystemService(ShortcutManager.class);
             if (makeIt) {
                 // https://stackoverflow.com/questions/46796674/create-shortcut-on-home-screen-in-android-o

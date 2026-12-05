@@ -25,6 +25,7 @@ import android.widget.ListView;
 import static com.landenlabs.all_devtool.shortcuts.util.LLog.LLOG;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.accounts.Account;
 import android.accounts.AccountManager;
 import android.app.ActivityManager;
@@ -41,11 +42,8 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
-import android.location.GpsSatellite;
-import android.location.GpsStatus;
 import android.location.Location;
 import android.location.LocationManager;
-import android.location.LocationProvider;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -169,7 +167,7 @@ public class SystemFragment extends DevFragment {
                 m_titleTime.setHint("enter search text");
                 InputMethodManager imm = (InputMethodManager) getContext()
                         .getSystemService(Context.INPUT_METHOD_SERVICE);
-                imm.showSoftInput(m_titleTime, InputMethodManager.SHOW_IMPLICIT);
+                imm.showSoftInput(m_titleTime, 0);
             }
         });
 
@@ -180,7 +178,7 @@ public class SystemFragment extends DevFragment {
                     InputMethodManager imm = (InputMethodManager) getContext()
                             .getSystemService(Context.INPUT_METHOD_SERVICE);
                     // imm.showSoftInput(m_titleTime, InputMethodManager.HIDE_IMPLICIT_ONLY);
-                    imm.toggleSoftInput(0, 0);
+                    imm.hideSoftInputFromWindow(edView.getWindowToken(), 0);
 
                     Toast.makeText(getContext(), "Searching...", Toast.LENGTH_SHORT).show();
                     m_filter = edView.getText().toString();
@@ -253,6 +251,45 @@ public class SystemFragment extends DevFragment {
         inflater.inflate(R.menu.sys_menu, subMenu);
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Legacy helpers, deprecated APIs kept on purpose since they report info without a snapshot
+    // replacement (GnssStatus is callback only, service list is own-app only).
+
+    /**
+     * Synchronous GPS satellite snapshot. GnssStatus replacement only reports via callback.
+     */
+    @SuppressLint("MissingPermission")
+    @SuppressWarnings("deprecation")
+    private void addGpsStatusSnapshot(LocationManager locMgr, Map<String, String> listStr) {
+        android.location.GpsStatus gpsStatus = locMgr.getGpsStatus(null);
+        if (gpsStatus != null) {
+            listStr.put("Sec ToGetGPS", String.valueOf(gpsStatus.getTimeToFirstFix()));
+
+            Iterable<android.location.GpsSatellite> satellites = gpsStatus.getSatellites();
+            for (android.location.GpsSatellite satellite : satellites) {
+                putIf(listStr,
+                        String.format("Azm:%.0f, Elev:%.0f", satellite.getAzimuth(),
+                                satellite.getElevation()),
+                        String.format("%.2f Snr", satellite.getSnr()),
+                        satellite.usedInFix());
+            }
+        }
+    }
+
+    /** Deprecated API 26, now only returns this app's services. */
+    @SuppressWarnings("deprecation")
+    private static int getRunningServiceCount(ActivityManager actMgr) {
+        return actMgr.getRunningServices(100).size();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isRunningInTestHarness() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return ActivityManager.isRunningInUserTestHarness();
+        }
+        return ActivityManager.isRunningInTestHarness();
+    }
+
     public void updateList() {
         // Time today = new Time(Time.getCurrentTimezone());
         // today.setToNow();
@@ -322,7 +359,7 @@ public class SystemFragment extends DevFragment {
 
             // List<RunningAppProcessInfo> procList = actMgr.getRunningAppProcesses();
             int procCnt = actMgr.getRunningAppProcesses().size();
-            int srvCnt = actMgr.getRunningServices(100).size();
+            int srvCnt = getRunningServiceCount(actMgr);
 
             Map<String, String> listStr = new TreeMap<>();
             listStr.put("#Processes", String.valueOf(procCnt));
@@ -340,8 +377,7 @@ public class SystemFragment extends DevFragment {
             Map<String, String> listStr = new LinkedHashMap<>();
             listStr.put("LargeIconDensity", String.valueOf(actMgr.getLauncherLargeIconDensity()));
             listStr.put("LargeIconSize", String.valueOf(actMgr.getLauncherLargeIconSize()));
-            putIf(listStr, "isRunningInTestHarness", "Yes",
-                    ActivityManager.isRunningInTestHarness());
+            putIf(listStr, "isRunningInTestHarness", "Yes", isRunningInTestHarness());
             putIf(listStr, "isUserAMonkey", "Yes", ActivityManager.isUserAMonkey());
             addBuild("Misc...", listStr);
         } catch (Exception ex) {
@@ -407,20 +443,7 @@ public class SystemFragment extends DevFragment {
                     || ActivityCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION)
                     == PackageManager.PERMISSION_GRANTED) {
 
-                GpsStatus gpsStatus = locMgr.getGpsStatus(null);
-
-                if (gpsStatus != null) {
-                    listStr.put("Sec ToGetGPS", String.valueOf(gpsStatus.getTimeToFirstFix()));
-
-                    Iterable<GpsSatellite> satellites = gpsStatus.getSatellites();
-                    for (GpsSatellite satellite : satellites) {
-                        putIf(listStr,
-                                String.format("Azm:%.0f, Elev:%.0f", satellite.getAzimuth(),
-                                        satellite.getElevation()),
-                                String.format("%.2f Snr", satellite.getSnr()),
-                                satellite.usedInFix());
-                    }
-                }
+                addGpsStatusSnapshot(locMgr, listStr);
 
                 Location location = locMgr.getLastKnownLocation(LocationManager.GPS_PROVIDER);
                 if (null == location)
@@ -438,10 +461,10 @@ public class SystemFragment extends DevFragment {
             if (listStr.size() != 0) {
                 List<String> gpsProviders = locMgr.getAllProviders();
                 for (String providerName : gpsProviders) {
-                    LocationProvider provider = locMgr.getProvider(providerName);
-                    if (null != provider) {
+                    int[] accPwr = GpsFragment.getProviderAccuracyPower(locMgr, providerName);
+                    if (null != accPwr) {
                         listStr.put(providerName, (locMgr.isProviderEnabled(providerName) ? "On " : "Off ") +
-                                String.format("Accuracy:%d Pwr:%d", provider.getAccuracy(), provider.getPowerRequirement()));
+                                String.format("Accuracy:%d Pwr:%d", accPwr[0], accPwr[1]));
                     }
                 }
                 addBuild("GPS...", listStr);

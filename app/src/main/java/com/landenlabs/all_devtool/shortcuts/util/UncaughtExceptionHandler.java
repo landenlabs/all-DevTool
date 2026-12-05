@@ -21,6 +21,7 @@
 
 package com.landenlabs.all_devtool.shortcuts.util;
 
+import android.os.Build;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -94,13 +95,21 @@ public class UncaughtExceptionHandler implements Thread.UncaughtExceptionHandler
     /**
      * Save stack trace in preferences to display on next app run.
      */
+    @SuppressWarnings("deprecation")
+    private static long getThreadId(Thread thread) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            return thread.threadId();
+        }
+        return thread.getId();      // Thread.threadId() needs API 36
+    }
+
     private void saveCrashReport(Thread thread, Throwable ex) {
         try {
             StringWriter stack = new StringWriter();
             try (PrintWriter printWriter = new PrintWriter(stack)) {
                 ex.printStackTrace(printWriter);
             }
-            String report = "Thread:" + thread.getName() + "@" + thread.getId() + "\n"
+            String report = "Thread:" + thread.getName() + "@" + getThreadId(thread) + "\n"
                     + "Exception:\n" + ex.getMessage() + "\n"
                     + "Cause\n" + ex.getCause() + "\n"
                     + "Stack:\n" + stack + "\n";

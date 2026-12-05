@@ -82,8 +82,8 @@ public class SysUtils {
 
 
     @NonNull
+    @SuppressWarnings("unchecked")
     public static  <T> T getServiceSafe(Context context, String service) {
-        //noinspection unchecked
         return (T) Objects.requireNonNull(context.getSystemService(service));
     }
 
@@ -168,7 +168,7 @@ public class SysUtils {
     }
 
     public static void vibrateDevice(@NonNull Context context, int durationMillis) {
-        Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        Vibrator vibrator = context.getSystemService(Vibrator.class);   // VIBRATOR_SERVICE deprecated API 31
         if (vibrator == null) {
             return;
         }
@@ -181,6 +181,7 @@ public class SysUtils {
 
 
     @Nullable
+    @SuppressWarnings("unchecked")
     public static <T> T playRingtone(Context context) {
         Uri alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         if (alarmUri == null) {

@@ -21,26 +21,30 @@
 
 package com.landenlabs.all_devtool.receivers;
 
-import android.app.IntentService;
+import android.app.Service;
 import android.content.Intent;
+import android.os.IBinder;
 
 import com.landenlabs.all_devtool.shortcuts.util.Utils;
 
 /**
  * Created by Dennis Lang on 2/27/2015.
  */
-public class AlarmService extends IntentService {
+public class AlarmService extends Service {
     // private NotificationManager alarmNotificationManager;
 
-    public AlarmService() {
-        super("AlarmService");
-    }
-
+    // Replaces deprecated IntentService, work is a quick notification post so no worker thread needed.
     @Override
-    public void onHandleIntent(Intent intent) {
+    public int onStartCommand(Intent intent, int flags, int startId) {
         // sendNotification("DevStuff Alarm!");
         Utils.showAlarmNotification(this, Utils.CLOCK_NOTIFICATION_ID, "Alarm!");
         //xx AlarmReceiver.completeWakefulIntent(intent);
+        stopSelf(startId);
+        return START_NOT_STICKY;
     }
 
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
 }

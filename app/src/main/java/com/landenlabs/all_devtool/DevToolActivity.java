@@ -102,8 +102,7 @@ public class DevToolActivity extends AppCompatActivity {
                         grants[idx] = Boolean.TRUE.equals(results.get(permissions[idx]))
                                 ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED;
                     }
-                    //noinspection deprecation
-                    devFragment.onRequestPermissionsResult(DevFragment.MY_PERMISSIONS_REQUEST, permissions, grants);
+                    devFragment.onPermissionsResult(permissions, grants);
                 }
             });
 

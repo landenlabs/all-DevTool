@@ -112,8 +112,8 @@ public class BuildFragment extends DevFragment {
             addBuild("BOARD", Build.BOARD);
             addBuild("BOOTLOADER", Build.BOOTLOADER);
             addBuild("BRAND", Build.BRAND);
-            addBuild("CPU_ABI", Build.CPU_ABI);
-            addBuild("CPU_ABI2", Build.CPU_ABI2);
+            addBuild("CPU_ABI", LegacyBuild.CPU_ABI);
+            addBuild("CPU_ABI2", LegacyBuild.CPU_ABI2);
             addBuild("OS.ARCH", System.getProperty("os.arch"));
             // addBuild("SUPPORTED_ABIS", Arrays.toString(Build.SUPPORTED_ABIS));
             if (Build.SUPPORTED_32_BIT_ABIS != null && Build.SUPPORTED_32_BIT_ABIS.length > 0) {
@@ -137,7 +137,7 @@ public class BuildFragment extends DevFragment {
                         Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
                     addBuild("SERIAL", Build.getSerial());
                 } else {
-                    requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, MY_PERMISSIONS_REQUEST);
+                    checkPermissions(Manifest.permission.READ_PHONE_STATE);
                     addBuild("SERIAL", "Need READ Phone State permission");
                 }
             } catch (Exception ignore) {
@@ -151,8 +151,7 @@ public class BuildFragment extends DevFragment {
             listStr.put("CODENAME", Build.VERSION.CODENAME);
             listStr.put("INCREMENTAL", Build.VERSION.INCREMENTAL);
             listStr.put("RELEASE", Build.VERSION.RELEASE);
-            //noinspection deprecation
-            listStr.put("SDK", Build.VERSION.SDK);
+            listStr.put("SDK", String.valueOf(Build.VERSION.SDK_INT));   // same value as deprecated VERSION.SDK
 
             addBuild("VERSION...", listStr);
 

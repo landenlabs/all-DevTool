@@ -23,6 +23,7 @@ package com.landenlabs.all_devtool.shortcuts.util;
 
 import android.content.Context;
 import android.media.MediaRecorder;
+import android.os.Build;
 import android.util.Log;
 
 import java.io.File;
@@ -32,12 +33,20 @@ import java.io.File;
  */
 public class SoundMeter {
 
+    @SuppressWarnings("deprecation")
+    private static MediaRecorder createMediaRecorder(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return new MediaRecorder(context);
+        }
+        return new MediaRecorder();     // Context constructor needs API 31
+    }
+
     private MediaRecorder mRecorder = null;
 
     public void start(Context context)  {
         if (mRecorder == null) {
             // Alternate approach is to use AudioRecorder
-            mRecorder = new MediaRecorder();
+            mRecorder = createMediaRecorder(context);
             mRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             mRecorder.setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP);
             mRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB);

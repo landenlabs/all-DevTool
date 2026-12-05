@@ -120,7 +120,7 @@ android {
             tasks.withType(JavaCompile).tap {
                 configureEach {
                     // Enable verbose lint reporting during build.
-                    options.compilerArgs << "-Xlint:unchecked" << "-Xlint:deprecation"
+                    options.compilerArgs << "-Xlint:unchecked" << "-Xlint:deprecation" << "-Xmaxwarns" << "1000"
                 }
             }
         }
@@ -132,7 +132,6 @@ dependencies {
     implementation 'androidx.annotation:annotation:1.11.0'
     implementation 'androidx.viewpager2:viewpager2:1.1.0'
     implementation 'androidx.appcompat:appcompat:1.8.0'
-    implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
     implementation 'com.google.android.material:material:1.14.0'
 
     // Import the Firebase BoM
@@ -240,19 +239,26 @@ tasks.register('genJavadocs', Javadoc) {
     exclude '**/*.xml'
 }
 
+// AGP 9 removed android.applicationVariants; collect variant info via the androidComponents API.
+def variantInfos = []
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variantInfos << [
+                appId   : variant.applicationId,   // Provider<String>, resolved at execution time
+                name    : variant.name,
+                flavor  : (variant.flavorName ?: '') + '/' + variant.buildType,
+                minified: variant.isMinifyEnabled()
+        ]
+    }
+}
+
 tasks.register('listFlavors') {
     description = 'List flavors'
     doLast {
         println("--- Flavors ---")
-        /*
-        android.productFlavors.all {
-            flavor -> println("  " + flavor.name + "	" + android.defaultConfig.applicationId + flavor.applicationIdSuffix)
-        }
-         */
-        printf("   %-20s %-20s %-40s   %s", "--Package--", "--Name--", "--Description/Flavor--", "--isMinified--")
-        project.android.applicationVariants.all { variant ->
-            // def applicationId = [variant.mergedFlavor.applicationId, variant.buildType.applicationIdSuffix].findAll().join()
-            printf("   %-20s %-20s %-40s   %b ", variant.getApplicationId(), variant.name, variant.description, variant.buildType.isMinifyEnabled())
+        printf("   %-30s %-20s %-40s   %s\n", "--Package--", "--Name--", "--Flavor/BuildType--", "--isMinified--")
+        variantInfos.each { v ->
+            printf("   %-30s %-20s %-40s   %b\n", v.appId.get(), v.name, v.flavor, v.minified)
         }
     }
 }
